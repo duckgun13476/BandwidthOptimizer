@@ -63,12 +63,55 @@ nativeProbeCheck.configure {
 
 ext.boReadPublishingProperties = {
     def propertiesFile = new File(boPublishingRepositoryRootDir, 'api.properties')
-    if (!propertiesFile.exists()) {
+    def properties = new Properties()
+    if (propertiesFile.exists()) {
+        propertiesFile.withInputStream { properties.load(it) }
+    }
+    def publishingTasks = ['publishallversions', 'allworkpublishallversions', 'publishall', 'allworkpublishall',
+            'publishcurseforge', 'publishmods', 'publishmodrinth', 'publishinfo',
+            'allworkpublishinfo', 'publishinfoallversions', 'allworkpublishinfoallversions',
+            'checkpublishremotestatus', 'checkpublishremotestatusallversions',
+            'checkcurseforgepublishstatus', 'checkmodrinthpublishstatus'] as Set
+    boolean needsVault = gradle.startParameter.taskNames.any {
+        def parts = it.tokenize(':')
+        !parts.isEmpty() && publishingTasks.contains(parts.last().toLowerCase(Locale.ROOT))
+    }
+    if (needsVault) {
+        if (gradle.startParameter.isConfigurationCacheRequested()) {
+            throw new GradleException('BO publishing requires --no-configuration-cache to avoid persisting credentials')
+        }
+        def extras = rootProject.extensions.extraProperties
+        if (!extras.has('boVaultPublishingCredentials')) {
+            File reader = new File(boPublishingRepositoryRootDir, 'tools/bo-vault-read.py')
+            Process process
+            try {
+                process = new ProcessBuilder('ssh', '-T', '-o', 'BatchMode=yes',
+                        '-o', 'ConnectTimeout=8', 'synology-nas', 'python3', '-')
+                        .redirectError(ProcessBuilder.Redirect.DISCARD).start()
+                process.outputStream.withCloseable { it.write(reader.bytes) }
+                if (!process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)) {
+                    process.destroyForcibly()
+                    throw new GradleException('BO Vault credential retrieval timed out')
+                }
+                if (process.exitValue() != 0) throw new GradleException('BO Vault credential retrieval failed')
+                def data = new JsonSlurper().parseText(process.inputStream.getText('UTF-8'))
+                if (!(data instanceof Map) || !(data.cf instanceof String) || !data.cf.trim() ||
+                        !(data.mr instanceof String) || !data.mr.trim()) {
+                    throw new GradleException('BO Vault credentials are missing or invalid')
+                }
+                extras.set('boVaultPublishingCredentials', [cf: data.cf, mr: data.mr])
+            } catch (GradleException e) {
+                throw e
+            } catch (Exception ignored) {
+                throw new GradleException('BO Vault credential retrieval failed')
+            }
+        }
+        def credentials = extras.get('boVaultPublishingCredentials')
+        properties.setProperty('CF_TOKEN', credentials.cf)
+        properties.setProperty('MODRINTH_TOKEN', credentials.mr)
+    } else if (!propertiesFile.exists()) {
         return null
     }
-
-    def properties = new Properties()
-    properties.load(new FileInputStream(propertiesFile))
     return properties
 }
 
@@ -118,10 +161,6 @@ ext.boReadBooleanProperty = { String name, boolean defaultValue = false ->
 
 ext.boPublishRemoteCheckEnabled = {
     return !boReadBooleanProperty('bo_publish_remote_check_disabled', false)
-}
-
-ext.boPublishCurseForgeRemoteCheckEnabled = {
-    return boPublishRemoteCheckEnabled() && !boReadBooleanProperty('bo_publish_curseforge_remote_check_disabled', false)
 }
 
 ext.boPublishModrinthRemoteCheckEnabled = {
@@ -362,64 +401,6 @@ ext.boHttpGetJson = { String url, Map<String, String> headers = [:], boolean not
     return body.trim().isEmpty() ? null : new JsonSlurper().parseText(body)
 }
 
-ext.boReadCurseForgeApiKey = {
-    def properties = boReadPublishingProperties()
-    return properties?.getProperty('CF_CORE_API_KEY')
-            ?: properties?.getProperty('CF_API_KEY')
-            ?: properties?.getProperty('CURSEFORGE_API_KEY')
-            ?: properties?.getProperty('CF_TOKEN')
-}
-
-ext.boReadCurseForgeApiKeySource = {
-    def properties = boReadPublishingProperties()
-    if (properties?.getProperty('CF_CORE_API_KEY') != null) {
-        return 'CF_CORE_API_KEY'
-    }
-    if (properties?.getProperty('CF_API_KEY') != null) {
-        return 'CF_API_KEY'
-    }
-    if (properties?.getProperty('CURSEFORGE_API_KEY') != null) {
-        return 'CURSEFORGE_API_KEY'
-    }
-    if (properties?.getProperty('CF_TOKEN') != null) {
-        return 'CF_TOKEN fallback'
-    }
-    return null
-}
-
-ext.boReadCurseForgeApiHeaders = {
-    String apiKey = boReadCurseForgeApiKey()
-    if (apiKey == null || apiKey.trim().isEmpty()) {
-        return [:]
-    }
-    String trimmedKey = apiKey.trim()
-    if (trimmedKey.startsWith('cfc_pat_')) {
-        return ['Authorization': "Key ${trimmedKey}"]
-    }
-    return ['x-api-key': trimmedKey]
-}
-
-ext.boReadCurseForgeModLoaderTypeIds = {
-    Map<String, Integer> loaderTypeIds = [
-            'forge'   : 1,
-            'fabric'  : 4,
-            'quilt'   : 5,
-            'neoforge': 6
-    ]
-    return boReadPublishCurseForgeLoaders()
-            .collect { loaderName -> loaderTypeIds[loaderName.toString().trim().toLowerCase(Locale.ROOT)] }
-            .findAll { it != null }
-            .unique()
-}
-
-ext.boCurseForgeFileMatchesPublishTarget = { Map file ->
-    String expectedDisplayName = boReadPublishDisplayName()
-    String expectedFileName = boReadPublishArtifactFile().name
-    def gameVersions = file.gameVersions instanceof Collection ? file.gameVersions.collect { it.toString() } : []
-    return (file.displayName?.toString() == expectedDisplayName || file.fileName?.toString() == expectedFileName)
-            && gameVersions.contains(minecraft_version.toString())
-}
-
 ext.boCheckCurseForgePublished = {
     if (boReadBooleanProperty('bo_publish_force', false)) {
         boPublishRemoteStatus.curseforgeExists = false
@@ -434,50 +415,9 @@ ext.boCheckCurseForgePublished = {
         return true
     }
 
-    if (!boPublishCurseForgeRemoteCheckEnabled()) {
-        boPublishRemoteStatus.curseforgeExists = false
-        boPublishRemoteStatus.curseforgeCheckDisabled = true
-        return false
-    }
-
-    String apiKey = boReadCurseForgeApiKey()
-    if (apiKey == null || apiKey.trim().isEmpty()) {
-        boPublishRemoteStatus.curseforgeExists = false
-        boPublishRemoteStatus.curseforgeRemoteUnknown = true
-        boPublishRemoteStatus.curseforgeRemoteCheckError = "missing CurseForge Core API key"
-        return false
-    }
-
-    String baseUrl = "https://api.curseforge.com/v1/mods/${boUrlEncode(curseforge_id.toString())}/files"
-    List<Integer> loaderTypeIds = boReadCurseForgeModLoaderTypeIds()
-    if (loaderTypeIds.isEmpty()) {
-        throw new GradleException("No CurseForge modLoaderType mapping for ${project.path}: ${boReadPublishCurseForgeLoaders()}")
-    }
-
-    List<Map> matches = []
-    try {
-        loaderTypeIds.each { Integer loaderTypeId ->
-            String query = [
-                    "gameVersion=${boUrlEncode(minecraft_version.toString())}",
-                    "modLoaderType=${loaderTypeId}",
-                    'pageSize=50'
-            ].join('&')
-            def response = boHttpGetJson("${baseUrl}?${query}", boReadCurseForgeApiHeaders(), false)
-            def files = response?.data instanceof Collection ? response.data : []
-            files.findAll { file -> file instanceof Map && boCurseForgeFileMatchesPublishTarget(file as Map) }
-                    .each { file -> matches.add(file as Map) }
-        }
-    } catch (Throwable error) {
-        boPublishRemoteStatus.curseforgeExists = false
-        boPublishRemoteStatus.curseforgeRemoteUnknown = true
-        boPublishRemoteStatus.curseforgeRemoteCheckError = error.message
-        return false
-    }
-
-    boolean exists = !matches.isEmpty()
-    boPublishRemoteStatus.curseforgeExists = exists
-    boPublishRemoteStatus.curseforgeMatches = matches
-    return exists
+    boPublishRemoteStatus.curseforgeExists = false
+    boPublishRemoteStatus.curseforgeRemoteUnknown = true
+    return false
 }
 
 ext.boCheckModrinthPublished = {
@@ -709,7 +649,6 @@ tasks.register('PublishInfo') {
         def properties = boReadPublishingProperties()
         if (properties != null) {
             println "CF_TOKEN: ${properties.getProperty('CF_TOKEN') == null ? 'missing' : 'present'}"
-            println "CurseForge Core API key source: ${boReadCurseForgeApiKeySource() ?: 'missing'}"
             println "MODRINTH_TOKEN: ${properties.getProperty('MODRINTH_TOKEN') == null ? 'missing' : 'present'}"
         } else {
             println "api.properties not exist"
@@ -719,7 +658,7 @@ tasks.register('PublishInfo') {
 
 tasks.register('checkCurseForgePublishStatus') {
     group = 'Publishing'
-    description = 'Checks CurseForge for an existing file matching this publish target.'
+    description = 'Checks the local CurseForge publish ledger for this target.'
 
     doLast {
         boolean exists = boCheckCurseForgePublished()
@@ -728,15 +667,8 @@ tasks.register('checkCurseForgePublishStatus') {
         } else if (boPublishRemoteStatus.curseforgeLedgerMatch) {
             def match = boPublishRemoteStatus.curseforgeLedgerMatch
             println "CurseForge local ledger has successful upload for ${project.path}; skipping upload. version=${match.versionId} loader=${match.loader} source=${match.source ?: 'ledger'}"
-        } else if (boPublishRemoteStatus.curseforgeCheckDisabled) {
-            println "CurseForge remote publish check disabled for ${project.path}; no successful local ledger entry found, so upload will be attempted."
         } else if (boPublishRemoteStatus.curseforgeRemoteUnknown) {
-            println "CurseForge remote publish check is unavailable for ${project.path}; no successful local ledger entry found, so upload will be attempted. reason=${boPublishRemoteStatus.curseforgeRemoteCheckError ?: 'unknown'}"
-        } else if (exists) {
-            def match = (boPublishRemoteStatus.curseforgeMatches ?: [[:]])[0]
-            println "CurseForge already has ${project.path} target; skipping upload if requested. id=${match.id ?: 'unknown'} displayName=${match.displayName ?: 'unknown'} fileName=${match.fileName ?: 'unknown'} fileStatus=${match.fileStatus ?: 'unknown'}"
-        } else {
-            println "CurseForge does not have ${project.path} target: displayName=${boReadPublishDisplayName()} fileName=${boReadPublishArtifactFile().name}"
+            println "CurseForge remote status is unknown for ${project.path}; no successful local ledger entry found, so upload will be attempted."
         }
     }
 }
@@ -819,7 +751,7 @@ tasks.register('publishCurseForge') {
                 ? (boPublishRemoteStatus.curseforgeExists as boolean)
                 : boCheckCurseForgePublished()
         if (exists) {
-            println "Skipping CurseForge upload for ${project.path}: successful local ledger or remote target already exists. Use -Pbo_publish_force=true to upload anyway."
+            println "Skipping CurseForge upload for ${project.path}: successful local ledger entry exists. Use -Pbo_publish_force=true to upload anyway."
             return false
         }
         return true
