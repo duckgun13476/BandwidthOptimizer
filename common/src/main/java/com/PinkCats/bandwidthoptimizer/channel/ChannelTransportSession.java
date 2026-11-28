@@ -7,6 +7,7 @@ import com.PinkCats.bandwidthoptimizer.channel.algorithm.ChannelTransportLayerRu
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.ChannelTransportOperationTelemetry;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.TransportAlgorithm;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.zstd.KineticStreaming;
+import io.netty.channel.Channel;
 
 import java.util.Arrays;
 import java.util.ArrayList;
@@ -165,6 +166,13 @@ public final class ChannelTransportSession implements AutoCloseable {
             this.inboundStreamingSession.reset();
         }
         this.streamingRecoveryState.resetInbound();
+    }
+
+    /** Do not reset a session after channel-close cleanup has released its native context. */
+    public synchronized void resetInboundStreamingEpochIfChannelOpen(Channel channel) {
+        if (channel != null && channel.isOpen()) {
+            resetInboundStreamingEpoch();
+        }
     }
 
     public synchronized boolean acceptInboundStreamingEpochComplete(int epoch, int lastSequence) {

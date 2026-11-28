@@ -2,6 +2,8 @@ package com.PinkCats.bandwidthoptimizer.test;
 
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportPacketCodec;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportSession;
+import com.PinkCats.bandwidthoptimizer.channel.algorithm.ChannelTransportPayloadLimits;
+import io.netty.channel.embedded.EmbeddedChannel;
 
 import java.util.Arrays;
 import java.util.List;
@@ -16,6 +18,7 @@ public final class CrossFrameZstdRegressionMain {
     private CrossFrameZstdRegressionMain() {}
 
     public static void main(String[] args) {
+        verifyClosedChannelBoundaryReset();
         verifySustainedCrossFrameReuse();
         verifyLargeLoginBurst();
         verifyOutboundFallbackPreservesInboundStream();
@@ -27,6 +30,24 @@ public final class CrossFrameZstdRegressionMain {
         verifySoftRetentionLimitKeepsItsClosingFrame();
         verifyHardRetentionLimitRejectsBeforeMutation();
         System.out.println("Cross-frame Zstd regression passed.");
+    }
+
+    private static void verifyClosedChannelBoundaryReset() {
+        EmbeddedChannel channel = new EmbeddedChannel();
+        ChannelTransportSession session = new ChannelTransportSession();
+        session.close();
+        boolean failedWhileOpen = false;
+        try {
+            session.resetInboundStreamingEpochIfChannelOpen(channel);
+        } catch (IllegalStateException expected) {
+            failedWhileOpen = true;
+        }
+        if (!failedWhileOpen) {
+            throw new AssertionError("Closed session on an open channel must remain an error");
+        }
+        channel.close();
+        session.resetInboundStreamingEpochIfChannelOpen(channel);
+        channel.finishAndReleaseAll();
     }
 
     private static void verifySustainedCrossFrameReuse() {
@@ -413,7 +434,7 @@ public final class CrossFrameZstdRegressionMain {
 
     private static void verifyHardRetentionLimitRejectsBeforeMutation() {
         try (ChannelTransportSession sender = new ChannelTransportSession()) {
-            byte[] oversizedFallback = new byte[17 * 1024 * 1024 + 1];
+            byte[] oversizedFallback = new byte[ChannelTransportPayloadLimits.MAX_STREAMING_FRAME_PAYLOAD_BYTES + 1];
             try {
                 sender.retainOutboundStreamingFrame(71, 1, new byte[1], 0, oversizedFallback, 0, 0);
                 throw new IllegalStateException("An oversized retained fallback was accepted");

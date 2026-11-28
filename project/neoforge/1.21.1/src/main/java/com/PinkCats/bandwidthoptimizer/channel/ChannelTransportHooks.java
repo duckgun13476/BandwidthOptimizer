@@ -796,7 +796,7 @@ public final class ChannelTransportHooks {
                 )
         );
         observeStreamingEpochAcknowledgement(context.channel(), unwrappedFrame, acknowledgement);
-        transportSession.resetInboundStreamingEpoch();
+        transportSession.resetInboundStreamingEpochIfChannelOpen(context.channel());
     }
 
     private static void observeStreamingEpochAcknowledgement(
