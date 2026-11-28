@@ -1,5 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.mixin.minecraft;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.PlayPacketCompat;
 import com.PinkCats.bandwidthoptimizer.chunk.debug.ChunkLoadDelayProbe;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,8 +21,8 @@ public class ClientboundLevelChunkWithLightPacketTimingMixin {
         ClientboundLevelChunkWithLightPacket packet = (ClientboundLevelChunkWithLightPacket) (Object) this;
         ChunkLoadDelayProbe.recordVanillaLevelChunkPacketConstructed(
                 packet,
-                packet.getX(),
-                packet.getZ(),
+                PlayPacketCompat.x(packet),
+                PlayPacketCompat.z(packet),
                 0L
         );
     }

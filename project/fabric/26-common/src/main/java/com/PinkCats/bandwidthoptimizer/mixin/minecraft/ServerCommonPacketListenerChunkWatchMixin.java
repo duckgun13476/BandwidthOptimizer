@@ -1,5 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.mixin.minecraft;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.PlayPacketCompat;
 import com.PinkCats.bandwidthoptimizer.FabricBandwidthOptimizerLifecycle;
 import io.netty.channel.ChannelFutureListener;
 import net.minecraft.network.protocol.Packet;
@@ -26,7 +27,7 @@ public abstract class ServerCommonPacketListenerChunkWatchMixin {
         if (packet instanceof ClientboundLevelChunkWithLightPacket chunkPacket) {
             FabricBandwidthOptimizerLifecycle.onPlayerWatchChunk(
                     serverPlayer,
-                    new ChunkPos(chunkPacket.getX(), chunkPacket.getZ())
+                    new ChunkPos(PlayPacketCompat.x(chunkPacket), PlayPacketCompat.z(chunkPacket))
             );
         } else if (packet instanceof ClientboundForgetLevelChunkPacket forgetPacket) {
             FabricBandwidthOptimizerLifecycle.onPlayerUnwatchChunk(serverPlayer, forgetPacket.pos());

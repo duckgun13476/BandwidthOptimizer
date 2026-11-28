@@ -64,6 +64,7 @@ BandwidthOptimizer 在 Minecraft 或加载器完成数据包编码后观察完�
 | Fabric / Quilt | 1.21.1 | Release；需要 Fabric API |
 | Fabric | 26.1.2 | Beta；需要 Fabric API |
 | Fabric | 26.2 | Beta；需要 Fabric API |
+| Fabric | 26.3 | Beta；需要 Fabric API |
 | NeoForge | 1.21.1 | Release |
 | NeoForge | 26.1.2 | Release |
 | NeoForge | 26.2 | Beta |

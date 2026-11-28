@@ -1,5 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.mixin.voxy;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.PlayPacketCompat;
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.ChunkCoordinateCompat;
 import com.PinkCats.bandwidthoptimizer.integration.voxy.VoxyChunkBoundCompat;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -21,14 +22,14 @@ public abstract class VoxyChunkPacketHandoffMixin {
     ), require = 0)
     private void bo$beginVoxyChunkApply(ClientboundLevelChunkWithLightPacket packet, CallbackInfo ci) {
         if (packet != null) {
-            VoxyChunkBoundCompat.beginChunkApply(packet.getX(), packet.getZ());
+            VoxyChunkBoundCompat.beginChunkApply(PlayPacketCompat.x(packet), PlayPacketCompat.z(packet));
         }
     }
 
     @Inject(method = "handleLevelChunkWithLight", at = @At("RETURN"), require = 0)
     private void bo$completeVoxyChunkApply(ClientboundLevelChunkWithLightPacket packet, CallbackInfo ci) {
         if (packet != null) {
-            VoxyChunkBoundCompat.completeChunkApply(packet.getX(), packet.getZ());
+            VoxyChunkBoundCompat.completeChunkApply(PlayPacketCompat.x(packet), PlayPacketCompat.z(packet));
         }
     }
 

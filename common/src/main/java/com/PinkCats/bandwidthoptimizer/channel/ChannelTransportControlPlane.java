@@ -187,6 +187,7 @@ public final class ChannelTransportControlPlane {
                 || packetClassName.endsWith("ServerboundCommandSuggestionPacket")
                 || packetClassName.endsWith("ServerboundPlayerActionPacket")
                 || packetClassName.endsWith("ServerboundSwingPacket")
+                || packetClassName.endsWith("ServerboundPunchPacket")
                 || packetClassName.endsWith("ServerboundUseItemOnPacket")
                 || packetClassName.endsWith("ServerboundUseItemPacket")
                 || packetClassName.contains("ServerboundMovePlayerPacket$")) {

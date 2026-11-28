@@ -1,5 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.chunk.debug;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.PlayPacketCompat;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelIdentity;
 import com.PinkCats.bandwidthoptimizer.chunk.plan.ChunkPlanDecision;
 import com.PinkCats.bandwidthoptimizer.chunk.protocol.hotspot.ChunkHotspotFrame;
@@ -85,8 +86,8 @@ public final class ChunkLoadDelayProbe {
         }
         ConstructedChunkPacketTiming timing = CONSTRUCTED_CHUNK_PACKETS.remove(packet);
         long nowMillis = System.currentTimeMillis();
-        int chunkX = timing == null ? levelChunkPacket.getX() : timing.chunkX();
-        int chunkZ = timing == null ? levelChunkPacket.getZ() : timing.chunkZ();
+        int chunkX = timing == null ? PlayPacketCompat.x(levelChunkPacket) : timing.chunkX();
+        int chunkZ = timing == null ? PlayPacketCompat.z(levelChunkPacket) : timing.chunkZ();
         long constructToOutboundMillis = timing == null ? -1L : Math.max(nowMillis - timing.constructedAtMillis(), 0L);
         long constructElapsedMillis = timing == null ? -1L : timing.constructElapsedMillis();
         long eventIndex = VANILLA_CHUNK_PACKET_EVENTS.incrementAndGet();

@@ -27,16 +27,30 @@ public final class IdleGateServerStateRegressionMain {
         System.out.println("Idle gate server lifecycle regression passed.");
     }
 
-    private static void verifyActiveMovementPassesThrough() {
+    private static void verifyActiveMovementPassesThrough() throws ReflectiveOperationException {
         EmbeddedChannel channel = new EmbeddedChannel();
         try {
-            var first = new ClientboundMoveEntityPacket.Pos(7, (short) 100, (short) 0, (short) 0, true);
-            var second = new ClientboundMoveEntityPacket.Pos(7, (short) 200, (short) 0, (short) 0, true);
+            var first = movementPacket((short) 100);
+            var second = movementPacket((short) 200);
             require(!IdleGateRecoveryRegistry.tryCapture(channel, first, null), "active first movement must pass through");
             require(!IdleGateRecoveryRegistry.tryCapture(channel, second, null), "active second movement must pass through");
             require(channel.readOutbound() == null, "active movement must not be replaced or queued by the gate");
         } finally {
             channel.finishAndReleaseAll();
+        }
+    }
+
+    private static ClientboundMoveEntityPacket.Pos movementPacket(short deltaX) throws ReflectiveOperationException {
+        try {
+            return ClientboundMoveEntityPacket.Pos.class
+                    .getConstructor(int.class, short.class, short.class, short.class, boolean.class)
+                    .newInstance(7, deltaX, (short) 0, (short) 0, true);
+        } catch (NoSuchMethodException legacyConstructorAbsent) {
+            // 26.3 packages the movement delta separately. This test only checks packet routing.
+            Class<?> vecDelta = Class.forName("net.minecraft.network.protocol.game.VecDelta");
+            return ClientboundMoveEntityPacket.Pos.class
+                    .getConstructor(int.class, vecDelta, boolean.class)
+                    .newInstance(7, vecDelta.getField("ZERO").get(null), true);
         }
     }
 

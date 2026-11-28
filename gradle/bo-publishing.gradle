@@ -572,13 +572,18 @@ ext.boReadCurseForgeUploadVersionIds = {
 }
 
 ext.boReadCurseForgeUploadMetadata = {
-    return [
+    def metadata = [
             changelog    : boReadPrimaryChangelog(),
             changelogType: 'markdown',
             displayName  : boReadPublishDisplayName(),
-            releaseType  : boReadPublishVersionType(),
-            gameVersions : boReadCurseForgeUploadVersionIds()
+            releaseType  : boReadPublishVersionType()
     ]
+    if (minecraft_version.toString() == '26.3' && boReadPublishCurseForgeLoaders() == ['Fabric']) {
+        metadata.gameVersionNames = ['26.3', 'Fabric', 'Client', 'Server']
+    } else {
+        metadata.gameVersions = boReadCurseForgeUploadVersionIds()
+    }
+    return metadata
 }
 
 ext.boWriteMultipartTextPart = { OutputStream output, String boundary, String name, String content, String contentType ->

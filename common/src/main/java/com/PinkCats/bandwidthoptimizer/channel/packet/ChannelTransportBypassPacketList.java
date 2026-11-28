@@ -1,5 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.channel.packet;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.PlayPacketCompat;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
@@ -26,7 +27,6 @@ import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 
@@ -66,7 +66,7 @@ public final class ChannelTransportBypassPacketList {
             ServerboundMovePlayerPacket.Rot.class,
             ServerboundMovePlayerPacket.StatusOnly.class,
             ServerboundPlayerActionPacket.class,
-            ServerboundSwingPacket.class,
+            PlayPacketCompat.swingPacketClass(),
             ServerboundUseItemOnPacket.class,
             ServerboundUseItemPacket.class
     );

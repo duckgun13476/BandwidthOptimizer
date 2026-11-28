@@ -1,0 +1,7 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.17.21'
+    id 'idea'
+}
+
+layout.buildDirectory = file('../26.3/build')
+apply from: file('../26.3/fabric-standalone.gradle')

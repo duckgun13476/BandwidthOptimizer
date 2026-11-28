@@ -468,6 +468,7 @@ def configureRunAllServerProperties(File propertiesFile, int serverPort, String 
 
     properties.setProperty('online-mode', 'false')
     properties.setProperty('enforce-secure-profile', 'false')
+    properties.putIfAbsent('white-list', 'false')
     properties.setProperty('server-ip', '')
     properties.setProperty('server-port', String.valueOf(serverPort))
     properties.setProperty('level-name', worldName)

@@ -1,5 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.chunk.classify.packet;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.PlayPacketCompat;
 import com.PinkCats.bandwidthoptimizer.chunk.classify.ChunkHotspotKind;
 import com.PinkCats.bandwidthoptimizer.mixin.minecraft.ClientboundSectionBlocksUpdatePacketAccessor;
 import net.minecraft.core.BlockPos;
@@ -68,7 +69,7 @@ public final class ChunkPacketClassifier {
         if (packet == null) {
             return ChunkPacketCoordinate.unknown();
         }
-        return ChunkPacketCoordinate.ofChunk(packet.getX(), packet.getZ());
+        return ChunkPacketCoordinate.ofChunk(PlayPacketCompat.x(packet), PlayPacketCompat.z(packet));
     }
 
 
@@ -76,7 +77,7 @@ public final class ChunkPacketClassifier {
         if (packet == null) {
             return ChunkPacketCoordinate.unknown();
         }
-        return ChunkPacketCoordinate.ofChunk(packet.getX(), packet.getZ());
+        return ChunkPacketCoordinate.ofChunk(PlayPacketCompat.x(packet), PlayPacketCompat.z(packet));
     }
 
     private static ChunkPacketCoordinate readSectionCoordinate(ClientboundSectionBlocksUpdatePacket packet) {

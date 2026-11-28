@@ -1,5 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.gate.recovery;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.PlayPacketCompat;
 import com.PinkCats.bandwidthoptimizer.debug.DiagnosticLog;
 import com.PinkCats.bandwidthoptimizer.debug.DiagnosticToolRegistry;
 import com.PinkCats.bandwidthoptimizer.gate.IdleGateServerState;
@@ -67,7 +68,7 @@ public final class EntityMotionRecoveryPolicy extends IdleGateRecoveryPolicy {
         ServerPlayer player = IdleGateServerState.resolvePlayer(channel);
         PlayerState state = player == null ? null : states.get(player.getUUID());
         if (state != null) {
-            state.remove(packet.getEntityIds());
+            state.remove(PlayPacketCompat.removedEntityIds(packet));
         }
     }
 

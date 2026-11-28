@@ -1,9 +1,9 @@
 package com.PinkCats.bandwidthoptimizer.client.cache;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.PlayPacketCompat;
 import com.PinkCats.bandwidthoptimizer.chunk.packet.ClientboundPlayPacketCodec;
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.NbtCompoundCompat;
 import com.PinkCats.bandwidthoptimizer.mixin.minecraft.ChunkSnapshotDataAccessor;
-import com.PinkCats.bandwidthoptimizer.mixin.minecraft.ChunkSnapshotLightAccessor;
 import io.netty.buffer.Unpooled;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -26,12 +26,11 @@ public final class LoadedChunkPacketRebuilder {
         if (base == null || base.length == 0 || base.length > 1024 * 1024 || light.hasLightWork()) return null;
         var decoded = decoder.apply(base);
         if (!(decoded instanceof ClientboundLevelChunkWithLightPacket packet)
-                || packet.getX() != com.PinkCats.bandwidthoptimizer.integration.minecraft.ChunkCoordinateCompat.x(chunk.getPos())
-                || packet.getZ() != com.PinkCats.bandwidthoptimizer.integration.minecraft.ChunkCoordinateCompat.z(chunk.getPos())) return null;
+                || PlayPacketCompat.x(packet) != com.PinkCats.bandwidthoptimizer.integration.minecraft.ChunkCoordinateCompat.x(chunk.getPos())
+                || PlayPacketCompat.z(packet) != com.PinkCats.bandwidthoptimizer.integration.minecraft.ChunkCoordinateCompat.z(chunk.getPos())) return null;
         // Never retain the decoded packet or any BE tag beyond this capture.
         var positions = new java.util.HashSet<net.minecraft.core.BlockPos>();
-        packet.getChunkData().getBlockEntitiesTagsConsumer(packet.getX(), packet.getZ())
-                .accept((position, type, tag) -> positions.add(position.immutable()));
+        PlayPacketCompat.forEachBlockEntityTag(packet, (position, type, tag) -> positions.add(position.immutable()));
         if (!positions.equals(chunk.getBlockEntitiesPos())) return null;
         long sectionBytes = 0;
         for (var section : chunk.getSections()) {
@@ -48,9 +47,9 @@ public final class LoadedChunkPacketRebuilder {
             // guaranteed to be zero and must never enter a cache candidate.
             byte[] bytes = new byte[(int) sectionBytes];
             sections.getBytes(0, bytes, 0, sections.readableBytes());
-            ((ChunkSnapshotDataAccessor) packet.getChunkData()).bandwidthoptimizer$replaceBuffer(bytes);
+            ((ChunkSnapshotDataAccessor) PlayPacketCompat.chunkData(packet)).bandwidthoptimizer$replaceBuffer(bytes);
         } finally { sections.release(); }
-        Object heightmaps = packet.getChunkData().getHeightmaps();
+        Object heightmaps = PlayPacketCompat.chunkData(packet).getHeightmaps();
         if (heightmaps instanceof CompoundTag tag) {
             for (String key : java.util.Set.copyOf(NbtCompoundCompat.keys(tag))) tag.remove(key);
             for (var entry : chunk.getHeightmaps()) if (entry.getKey().sendToClient())
@@ -75,7 +74,7 @@ public final class LoadedChunkPacketRebuilder {
                         if (method.getDeclaringClass() == ClientboundLightUpdatePacketData.class
                                 && method.getParameterCount() == 0 && method.getReturnType() == boolean.class) {
                             if (trustEdges != null) return null;
-                            trustEdges = (Boolean) method.invoke(packet.getLightData());
+                            trustEdges = (Boolean) method.invoke(PlayPacketCompat.lightData(packet));
                         }
                     }
                     if (trustEdges == null) return null;
@@ -87,7 +86,6 @@ public final class LoadedChunkPacketRebuilder {
             }
         }
         if (snapshot == null) return null;
-        ((ChunkSnapshotLightAccessor) packet).bandwidthoptimizer$replaceLight(snapshot);
-        return packet;
+        return PlayPacketCompat.withLightData(packet, snapshot);
     }
 }
