@@ -6,6 +6,7 @@ import com.mojang.brigadier.Command;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -40,11 +41,38 @@ public final class BandwidthReportCommand {
                 String suffix = result.localPath() == null ? "" : " File: " + result.localPath();
                 CommandSourceCompat.sendSuccess(source, Component.literal(result.message() + suffix), false);
             } else {
-                String suffix = result.localPath() == null ? "" : " File: " + result.localPath();
-                source.sendFailure(Component.literal(result.message() + suffix));
+                source.sendFailure(Component.literal(result.message()));
+                if (result.localPath() != null) {
+                    boolean player = source.getEntity() instanceof ServerPlayer;
+                    CommandSourceCompat.sendSuccess(source, player
+                            ? Component.translatable("command.bandwidthoptimizer.report.saved_file", result.localPath().toString())
+                            : Component.literal("Server report file: " + result.localPath()), false);
+                    if (usesDefaultUploadService()) {
+                        CommandSourceCompat.sendSuccess(source, player
+                                ? Component.translatable("command.bandwidthoptimizer.report.manual_upload")
+                                : Component.literal("To upload manually, open the BO statistics website and select the saved JSON file:"), false);
+                        CommandSourceCompat.sendSuccess(source, viewerLink("https://bostats.torqueflux.com/"), false);
+                    } else {
+                        CommandSourceCompat.sendSuccess(source, player
+                                ? Component.translatable("command.bandwidthoptimizer.report.custom_upload")
+                                : Component.literal("The report is saved on the server; use your configured report service to upload the JSON file."), false);
+                    }
+                    if (player) {
+                        CommandSourceCompat.sendSuccess(source, Component.translatable("command.bandwidthoptimizer.report.server_file"), false);
+                    }
+                }
             }
         }));
         return Command.SINGLE_SUCCESS;
+    }
+
+    static boolean usesDefaultUploadService() {
+        return UnifiedBandwidthReportService.DEFAULT_UPLOAD_ENDPOINT.equals(System.getProperty(
+                UnifiedBandwidthReportService.UPLOAD_ENDPOINT_PROPERTY,
+                UnifiedBandwidthReportService.DEFAULT_UPLOAD_ENDPOINT).trim())
+                && UnifiedBandwidthReportService.DEFAULT_VIEWER_BASE_URL.equals(System.getProperty(
+                UnifiedBandwidthReportService.VIEWER_BASE_URL_PROPERTY,
+                UnifiedBandwidthReportService.DEFAULT_VIEWER_BASE_URL).trim());
     }
 
     static Component viewerLink(String viewerUrl) {

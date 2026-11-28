@@ -1,4 +1,8 @@
 {
+  "command.bandwidthoptimizer.report.saved_file": "服务器报告文件：%s",
+  "command.bandwidthoptimizer.report.manual_upload": "如需手动上传，请打开 BO 统计页面并选择保存的 JSON 文件：",
+  "command.bandwidthoptimizer.report.custom_upload": "报告已保存在服务器，请使用配置的报告服务上传 JSON 文件。",
+  "command.bandwidthoptimizer.report.server_file": "文件位于服务器上，请联系服务器管理员获取。",
   "hud.bandwidthoptimizer.metric.updated_cache": "更新缓存",
   "hud.bandwidthoptimizer.title": "带宽优化",
   "hud.bandwidthoptimizer.client": "客户端统计",

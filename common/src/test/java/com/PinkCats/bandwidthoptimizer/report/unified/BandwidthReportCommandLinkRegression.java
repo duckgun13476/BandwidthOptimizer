@@ -23,6 +23,28 @@ public final class BandwidthReportCommandLinkRegression {
         check(url.equals(clickTarget(click)), "viewer link target changed");
         check(BandwidthReportCommand.viewerLink("file:///tmp/report").getStyle().getClickEvent() == null,
                 "non-web viewer URL must remain plain text");
+        String endpointKey = UnifiedBandwidthReportService.UPLOAD_ENDPOINT_PROPERTY;
+        String viewerKey = UnifiedBandwidthReportService.VIEWER_BASE_URL_PROPERTY;
+        String oldEndpoint = System.getProperty(endpointKey);
+        String oldViewer = System.getProperty(viewerKey);
+        try {
+            System.clearProperty(endpointKey);
+            System.clearProperty(viewerKey);
+            check(BandwidthReportCommand.usesDefaultUploadService(), "default service should provide manual upload guidance");
+            System.setProperty(endpointKey, "https://example.org/api/reports");
+            check(!BandwidthReportCommand.usesDefaultUploadService(), "custom endpoint must not be directed to BO Stats");
+            System.clearProperty(endpointKey);
+            System.setProperty(viewerKey, "https://example.org/reports/");
+            check(!BandwidthReportCommand.usesDefaultUploadService(), "custom viewer must not be directed to BO Stats");
+        } finally {
+            restoreProperty(endpointKey, oldEndpoint);
+            restoreProperty(viewerKey, oldViewer);
+        }
+    }
+
+    private static void restoreProperty(String key, String value) {
+        if (value == null) System.clearProperty(key);
+        else System.setProperty(key, value);
     }
 
     private static String clickActionName(ClickEvent click) {

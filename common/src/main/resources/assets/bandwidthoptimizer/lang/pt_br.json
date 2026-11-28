@@ -1,4 +1,8 @@
 {
+  "command.bandwidthoptimizer.report.saved_file": "Arquivo do relatório no servidor: %s",
+  "command.bandwidthoptimizer.report.manual_upload": "Para enviar manualmente, abra a página de estatísticas do BO e selecione o arquivo JSON salvo:",
+  "command.bandwidthoptimizer.report.custom_upload": "O relatório está salvo no servidor; use o serviço configurado para enviar o arquivo JSON.",
+  "command.bandwidthoptimizer.report.server_file": "O arquivo está no servidor. Peça ao administrador do servidor para obtê-lo.",
   "hud.bandwidthoptimizer.metric.updated_cache": "Cache atualizado",
   "hud.bandwidthoptimizer.title": "Otimizador de Banda",
   "hud.bandwidthoptimizer.client": "Cliente local",

@@ -1,4 +1,8 @@
 {
+  "command.bandwidthoptimizer.report.saved_file": "Server report file: %s",
+  "command.bandwidthoptimizer.report.manual_upload": "To upload manually, open the BO statistics website and select the saved JSON file:",
+  "command.bandwidthoptimizer.report.custom_upload": "The report is saved on the server; use your configured report service to upload the JSON file.",
+  "command.bandwidthoptimizer.report.server_file": "The file is on the server. Ask a server administrator to retrieve it.",
   "hud.bandwidthoptimizer.metric.updated_cache": "Updated cache",
   "hud.bandwidthoptimizer.title": "Bandwidth Optimizer",
   "hud.bandwidthoptimizer.client": "Client local",
