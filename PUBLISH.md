@@ -1,12 +1,15 @@
 # BandwidthOptimizer
 
-BandwidthOptimizer is a client-and-server network optimization mod built for
-heavily modded Minecraft servers. It reduces repeated packet traffic from chunk
-travel, login synchronization, custom payloads, machines, storage systems, and
-idle clients while restoring the original encoded packet stream before normal
-Minecraft handling.
+BandwidthOptimizer reduces network traffic on modded Minecraft servers with
+streaming Zstd compression, packet batching, and chunk and recipe caching.
+Revisiting terrain or reconnecting can reuse data already on the client.
 
-Both the server and every connecting client must install a compatible build.
+On builds with the HUD command, run `/bandwidthoptimizer hud` after joining a
+server to show live traffic and bandwidth savings in the upper-left corner.
+BO Stats reports show which packet sources use the most bandwidth. The in-game
+network test measures latency and throughput and reports TCP retransmissions
+where supported. Install matching BO versions on the server and all connecting
+clients.
 
 <p align="center">
   <a href="https://discord.gg/qdMbM9Rq6B"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3.2.0/assets/cozy/social/discord-singular_vector.svg" alt="Discord Server"></a>
@@ -160,12 +163,14 @@ mod combination or proxy topology.
 
 | Loader | Minecraft | Status |
 | --- | --- | --- |
+| Forge | 1.18.2 | Release |
 | Forge | 1.19.2 | Release |
 | Forge | 1.20.1 | Release |
 | Fabric / Quilt | 1.20.1 | Release; Fabric API required |
 | Fabric / Quilt | 1.21.1 | Release; Fabric API required |
 | Fabric | 26.1.2 | Beta; Fabric API required |
 | Fabric | 26.2 | Beta; Fabric API required |
+| Fabric | 26.3 | Beta; Fabric API required |
 | NeoForge | 1.21.1 | Release |
 | NeoForge | 26.1.2 | Release |
 | NeoForge | 26.2 | Beta |
@@ -182,7 +187,7 @@ mod combination or proxy topology.
 
 | Command | Purpose |
 | --- | --- |
-| `/bandwidthoptimizer hud` | Toggles the local client statistics HUD. |
+| `/bandwidthoptimizer hud` | Toggles the live traffic HUD on supported clients. |
 | `/bandwidthoptimizer stats` | Uploads a server report and returns a clickable BO Stats link. OP only. |
 | `/bandwidthoptimizer debug` | Opens on-demand diagnostic tools. OP only. |
 

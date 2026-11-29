@@ -26,13 +26,15 @@ third-party checkouts without it are not promised full Nexus routing for child
 processes. Per-repository routing requires Gradle 5.1+; older child wrappers
 continue using their official repositories.
 
-BandwidthOptimizer is a client-and-server network optimization mod for heavily
-modded Minecraft servers. It reduces repeated PLAY traffic while restoring the
-original encoded packet stream before normal Minecraft packet handling.
+BandwidthOptimizer reduces network traffic on modded Minecraft servers with
+streaming Zstd compression, packet batching, and chunk and recipe caching.
+Revisiting terrain or reconnecting can reuse data already on the client.
 
-It is intended for modpacks and public servers where login synchronization,
-custom payloads, machine networks, storage systems, repeated chunk visits, and
-idle clients generate substantial traffic. It is not an FPS or TPS optimizer.
+On builds with the HUD command, run `/bandwidthoptimizer hud` after joining a
+server to show live traffic and bandwidth savings in the upper-left corner.
+Web reports break down traffic by packet source. The in-game network test measures latency and throughput and
+reports TCP retransmissions where supported. Install matching BO builds on the
+server and all connecting clients.
 
 <p align="center">
   <a href="https://discord.gg/qdMbM9Rq6B"><img src="https://img.shields.io/badge/Discord-Feedback-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
@@ -109,7 +111,7 @@ Choose the build matching both the Minecraft version and loader.
 
 | Loader | Minecraft | Status |
 | --- | --- | --- |
-| Forge | 1.18.2 | Source build |
+| Forge | 1.18.2 | [Release](https://modrinth.com/mod/bandwidthoptimizer/version/UjqKykK3) |
 | Forge | 1.19.2 | Release |
 | Forge | 1.20.1 | Release |
 | Fabric / Quilt | 1.20.1 | Release; requires Fabric API |

@@ -8,9 +8,9 @@
 
 # BandwidthOptimizer
 
-BandwidthOptimizer 是一个需要客户端与服务端同时安装的 Minecraft 网络优化模组，主要面向大型整合包和公开服务器。它会减少重复的 PLAY 阶段流量，并在正常 Minecraft 数据包处理前还原原始编码数据流。
+BandwidthOptimizer（带宽优化）通过流式 Zstd 压缩、数据包合批以及区块和配方缓存，减少 Minecraft 整合包服务器的网络流量。玩家重连或再次经过已访问的地形时，可以复用客户端已有的数据。
 
-它适合登录同步、自定义网络包、机械与存储网络、反复访问区块以及挂机客户端带来大量流量的场景。它不是 FPS 或 TPS 优化模组。
+在支持 HUD 指令的版本上，进服后执行 `/bandwidthoptimizer hud`，可在左上角查看实时流量和节省量。网页报告可按数据包来源拆分流量。游戏内网络检测可测量延迟和吞吐量，并在受支持的平台上报告 TCP 重传。服务端和所有连接的客户端都需要安装匹配的 BO 版本。
 
 <p align="center">
   <a href="https://discord.gg/qdMbM9Rq6B"><img src="https://img.shields.io/badge/Discord-反馈-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
@@ -58,6 +58,7 @@ BandwidthOptimizer 在 Minecraft 或加载器完成数据包编码后观察完�
 
 | 加载器 | Minecraft | 状态 |
 | --- | --- | --- |
+| Forge | 1.18.2 | [Release](https://modrinth.com/mod/bandwidthoptimizer/version/UjqKykK3) |
 | Forge | 1.19.2 | Release |
 | Forge | 1.20.1 | Release |
 | Fabric / Quilt | 1.20.1 | Release；需要 Fabric API |
