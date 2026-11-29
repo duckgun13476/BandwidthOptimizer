@@ -1,12 +1,15 @@
 package com.PinkCats.bandwidthoptimizer.report;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ForgeServerCompat;
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.CommandSourceCompat;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportSession;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.ChannelTransportLayerRuntimeConfig;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCapturedFrame;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -70,7 +73,7 @@ public final class ChannelTransportCompressionCaptureManager {
             return;
         }
 
-        MinecraftServer server = event.getServer();
+        MinecraftServer server = ForgeServerCompat.tickServer(event);
         ActiveCaptureSession activeCaptureSession = ACTIVE_CAPTURE_SESSION.get();
         if (server == null || activeCaptureSession == null || activeCaptureSession.server() != server) {
             return;
@@ -101,7 +104,7 @@ public final class ChannelTransportCompressionCaptureManager {
                     if (throwable != null) {
                         Bandwidthoptimizer.LOGGER.error("[TransportTest] Failed to generate in-game report", throwable);
                         Throwable rootCause = throwable.getCause() == null ? throwable : throwable.getCause();
-                        activeCaptureSession.source().sendFailure(Component.literal(
+                        activeCaptureSession.source().sendFailure(ComponentCompat.literal(
                                 "Transport report failed: " + rootCause.getMessage()
                         ));
                         return;
@@ -139,7 +142,7 @@ public final class ChannelTransportCompressionCaptureManager {
                 generatedReport.bestScenarioName(),
                 reportPath
         );
-        CommandSourceCompat.sendSuccess(activeCaptureSession.source(), Component.literal(
+        CommandSourceCompat.sendSuccess(activeCaptureSession.source(), ComponentCompat.literal(
                 "Transport report completed. packets="
                         + generatedReport.capturedPacketCount()
                         + ", rawBytes="

@@ -1,5 +1,9 @@
 package com.PinkCats.bandwidthoptimizer.report;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ForgeServerCompat;
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.CommandSourceCompat;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportPacketCodec;
@@ -231,7 +235,7 @@ public final class ChannelTransportPacketRankCaptureManager {
             return;
         }
 
-        MinecraftServer server = event.getServer();
+        MinecraftServer server = ForgeServerCompat.tickServer(event);
         ActiveCaptureSession activeCaptureSession = ACTIVE_CAPTURE_SESSION.get();
         if (server == null || activeCaptureSession == null || activeCaptureSession.server() != server) {
             return;
@@ -263,7 +267,7 @@ public final class ChannelTransportPacketRankCaptureManager {
                         Throwable rootCause = throwable.getCause() == null ? throwable : throwable.getCause();
                         Bandwidthoptimizer.LOGGER.error("[PacketRank] Failed to generate packet rank report", throwable);
                         activeCaptureSession.source().sendFailure(
-                                net.minecraft.network.chat.Component.literal("Packet rank report failed: " + rootCause.getMessage())
+                                ComponentCompat.literal("Packet rank report failed: " + rootCause.getMessage())
                         );
                         return;
                     }
@@ -301,7 +305,7 @@ public final class ChannelTransportPacketRankCaptureManager {
                 reportPath,
                 latestReportPath
         );
-        CommandSourceCompat.sendSuccess(activeCaptureSession.source(), net.minecraft.network.chat.Component.literal(
+        CommandSourceCompat.sendSuccess(activeCaptureSession.source(), ComponentCompat.literal(
                 "Packet rank report completed. packets="
                         + generatedReport.capturedPacketCount()
                         + ", negativeActualClasses="

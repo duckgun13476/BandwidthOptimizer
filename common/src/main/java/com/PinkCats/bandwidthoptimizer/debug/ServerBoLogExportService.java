@@ -1,9 +1,11 @@
 package com.PinkCats.bandwidthoptimizer.debug;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.CommandSourceCompat;
 import com.mojang.brigadier.Command;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -55,16 +57,16 @@ public final class ServerBoLogExportService {
     public static int request(CommandSourceStack source, int minutes) {
         int safeMinutes = DiagnosticToolRegistry.validateMinutes(minutes);
         if (!(source.getEntity() instanceof ServerPlayer player)) {
-            source.sendFailure(Component.literal("BO server log export must be requested by an in-game OP player."));
+            source.sendFailure(ComponentCompat.literal("BO server log export must be requested by an in-game OP player."));
             return 0;
         }
         if (sender == null) {
-            source.sendFailure(Component.literal("BO server log export is unavailable on this loader."));
+            source.sendFailure(ComponentCompat.literal("BO server log export is unavailable on this loader."));
             return 0;
         }
 
         MinecraftServer server = source.getServer();
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "BO server log export queued for the last " + safeMinutes + " minutes."
         ), false);
         EXECUTOR.execute(() -> exportAndSend(server, player, safeMinutes));
@@ -76,7 +78,7 @@ public final class ServerBoLogExportService {
         try {
             result = collect(minutes);
         } catch (IOException exception) {
-            server.execute(() -> player.sendSystemMessage(Component.literal(
+            server.execute(() -> ComponentCompat.sendSystemMessage(player, ComponentCompat.literal(
                     "BO server log export failed: " + exception.getMessage()
             )));
             return;
@@ -85,12 +87,12 @@ public final class ServerBoLogExportService {
         server.execute(() -> {
             ServerBoLogExportSender activeSender = sender;
             if (activeSender == null || !activeSender.send(player, result.export())) {
-                player.sendSystemMessage(Component.literal(
+                ComponentCompat.sendSystemMessage(player, ComponentCompat.literal(
                         "BO server log export could not be sent. Check that your client has the same BO version."
                 ));
                 return;
             }
-            player.sendSystemMessage(Component.literal(
+            ComponentCompat.sendSystemMessage(player, ComponentCompat.literal(
                     "BO server log export sent: matchedLines=" + result.export().matchedLines()
                             + ", bytes=" + result.export().bytes().length
                             + (result.export().truncated() ? ", truncated=true" : "")

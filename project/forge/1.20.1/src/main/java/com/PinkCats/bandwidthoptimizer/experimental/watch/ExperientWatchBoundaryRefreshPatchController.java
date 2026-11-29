@@ -1,5 +1,9 @@
 package com.PinkCats.bandwidthoptimizer.experimental.watch;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ForgeServerCompat;
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import com.PinkCats.bandwidthoptimizer.chunk.peer.ChunkPeerChunkStateSnapshot;
 import com.PinkCats.bandwidthoptimizer.chunk.peer.ChunkPeerStateManager;
@@ -112,7 +116,7 @@ public final class ExperientWatchBoundaryRefreshPatchController {
         }
 
         for (Map.Entry<UUID, ScenarioState> entry : PLAYER_SCENARIOS.entrySet()) {
-            ServerPlayer serverPlayer = event.getServer().getPlayerList().getPlayer(entry.getKey());
+            ServerPlayer serverPlayer = ForgeServerCompat.tickServer(event).getPlayerList().getPlayer(entry.getKey());
             if (serverPlayer == null) {
                 PLAYER_SCENARIOS.remove(entry.getKey());
                 continue;
@@ -625,7 +629,7 @@ public final class ExperientWatchBoundaryRefreshPatchController {
             Object frontText = signBlockEntity.getClass().getMethod("getFrontText").invoke(signBlockEntity);
             frontText = frontText.getClass()
                     .getMethod("setMessage", int.class, Component.class)
-                    .invoke(frontText, 0, Component.literal("watch boundary coverage"));
+                    .invoke(frontText, 0, ComponentCompat.literal("watch boundary coverage"));
             signBlockEntity.getClass().getMethod("setText", frontText.getClass(), boolean.class).invoke(signBlockEntity, frontText, true);
             return true;
         } catch (ReflectiveOperationException ignored) {
@@ -636,7 +640,7 @@ public final class ExperientWatchBoundaryRefreshPatchController {
     private static void applyLegacySignProbeText(SignBlockEntity signBlockEntity) {
         try {
             signBlockEntity.getClass().getMethod("setMessage", int.class, Component.class)
-                    .invoke(signBlockEntity, 0, Component.literal("watch boundary coverage"));
+                    .invoke(signBlockEntity, 0, ComponentCompat.literal("watch boundary coverage"));
         } catch (ReflectiveOperationException ignored) {
         }
     }
@@ -754,7 +758,7 @@ public final class ExperientWatchBoundaryRefreshPatchController {
                 + formatDouble(targetY)
                 + " "
                 + formatDouble(targetZ);
-        return serverPlayer.getServer().getCommands().performPrefixedCommand(commandSource, command) > 0;
+        return ForgeServerCompat.performCommand(commandSource, command) > 0;
     }
 
     private static void failScenario(ServerPlayer serverPlayer, ScenarioState state, String reason) {
@@ -774,7 +778,7 @@ public final class ExperientWatchBoundaryRefreshPatchController {
         if (serverPlayer == null || serverPlayer.connection == null) {
             return;
         }
-        serverPlayer.connection.disconnect(Component.literal(reason));
+        serverPlayer.connection.disconnect(ComponentCompat.literal(reason));
     }
 
 

@@ -109,6 +109,7 @@ Choose the build matching both the Minecraft version and loader.
 
 | Loader | Minecraft | Status |
 | --- | --- | --- |
+| Forge | 1.18.2 | Source build |
 | Forge | 1.19.2 | Release |
 | Forge | 1.20.1 | Release |
 | Fabric / Quilt | 1.20.1 | Release; requires Fabric API |

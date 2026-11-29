@@ -23,7 +23,7 @@ public final class CommandSourceCompat {
     }
 
     public static Component viewerLink(URI uri) {
-        return Component.literal(uri.toASCIIString())
+        return ComponentCompat.literal(uri.toASCIIString())
                 .withStyle(ChatFormatting.GRAY)
                 .withStyle(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, uri.toASCIIString())));
     }

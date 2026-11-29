@@ -15,7 +15,7 @@ import com.PinkCats.bandwidthoptimizer.integration.minecraft.ForgeModLoadingCont
 import com.PinkCats.bandwidthoptimizer.gate.IdleGateNetworkChannel;
 import com.PinkCats.bandwidthoptimizer.server.stat.ServerBandwidthStatsNetworkChannel;
 import com.mojang.logging.LogUtils;
-import com.pinkcats.torque.layer.TorqueLayer;
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ForgeTransportPlatform;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -60,7 +60,7 @@ public class Bandwidthoptimizer {
         }
         ChunkHotspotVerifyHooks.initializeOutputFiles();
         ChannelTransportRuntimeGuard.initialize();
-        BandwidthOptimizerLifecycle.register(TorqueLayer.platform());
+        ForgeTransportPlatform.registerLifecycle();
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ChunkPersistentClientCache.startAsyncPreload("forge_client_startup");
         }
@@ -70,8 +70,8 @@ public class Bandwidthoptimizer {
 
         MinecraftForge.EVENT_BUS.register(this);
         modEventBus.addListener(this::commonSetup);
-        modContext.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
-        modContext.registerConfig(ModConfig.Type.CLIENT, ClientChunkCacheConfig.SPEC);
+        ForgeModLoadingContextCompat.registerConfig(modLoadingContext, ModConfig.Type.COMMON, Config.SPEC);
+        ForgeModLoadingContextCompat.registerConfig(modLoadingContext, ModConfig.Type.CLIENT, ClientChunkCacheConfig.SPEC);
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
@@ -79,7 +79,7 @@ public class Bandwidthoptimizer {
         ServerBandwidthStatsNetworkChannel.register();
         IdleGateNetworkChannel.register();
         PacketClassTraceNetworkChannel.register();
-        BandwidthOptimizerLifecycle.register(TorqueLayer.platform());
+        ForgeTransportPlatform.registerLifecycle();
     }
 
     @SubscribeEvent

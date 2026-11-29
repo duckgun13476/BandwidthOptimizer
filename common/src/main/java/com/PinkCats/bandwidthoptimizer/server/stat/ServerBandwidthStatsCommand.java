@@ -1,12 +1,14 @@
 package com.PinkCats.bandwidthoptimizer.server.stat;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.CommandSourceCompat;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.Component;
 
 import java.util.List;
 import java.util.Locale;
@@ -46,7 +48,7 @@ public final class ServerBandwidthStatsCommand {
                 ServerBandwidthStatsPersistence.snapshotTotals(source.getServer());
         ServerBandwidthStatsRegistry.TotalsSnapshot sessionTotals =
                 ServerBandwidthStatsRegistry.snapshotSessionTotals();
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "BO stats total: channels=" + totals.activeChannels()
                         + ", players=" + totals.boundPlayers()
                         + ", outRaw=" + formatBytes(totals.outboundRawEncodedBytes())
@@ -80,7 +82,7 @@ public final class ServerBandwidthStatsCommand {
     }
 
     private static int vanillaStatus(CommandSourceStack source) {
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "BO vanilla compression estimate is " + onOff(VanillaCompressionEstimator.isEnabled())
                         + ". Enable only while measuring; it copies and compresses packet bytes."
         ), false);
@@ -90,7 +92,7 @@ public final class ServerBandwidthStatsCommand {
     private static int setVanillaEstimate(CommandSourceStack source, boolean enabled) {
         VanillaCompressionEstimator.setEnabled(enabled);
         VanillaCompressionEstimator.resetCachedThreshold();
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "BO vanilla compression estimate " + onOff(enabled)
                         + ". Normal operation should keep this off because it has noticeable Netty-side cost."
         ), true);
@@ -101,7 +103,7 @@ public final class ServerBandwidthStatsCommand {
         List<ChannelBandwidthStats.Snapshot> snapshots =
                 ServerBandwidthStatsPersistence.snapshotPlayers(source.getServer(), limit);
         if (snapshots.isEmpty()) {
-            CommandSourceCompat.sendSuccess(source, Component.literal("BO stats players: no persisted players."), false);
+            CommandSourceCompat.sendSuccess(source, ComponentCompat.literal("BO stats players: no persisted players."), false);
             return Command.SINGLE_SUCCESS;
         }
 
@@ -128,14 +130,14 @@ public final class ServerBandwidthStatsCommand {
                     ));
         }
 
-        CommandSourceCompat.sendSuccess(source, Component.literal(builder.toString()), false);
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(builder.toString()), false);
         return Command.SINGLE_SUCCESS;
     }
 
     private static int reset(CommandSourceStack source) {
         ServerBandwidthStatsRegistry.resetAll();
         ServerBandwidthStatsPersistence.resetAll(source.getServer());
-        CommandSourceCompat.sendSuccess(source, Component.literal("BO stats reset complete."), true);
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal("BO stats reset complete."), true);
         return Command.SINGLE_SUCCESS;
     }
 

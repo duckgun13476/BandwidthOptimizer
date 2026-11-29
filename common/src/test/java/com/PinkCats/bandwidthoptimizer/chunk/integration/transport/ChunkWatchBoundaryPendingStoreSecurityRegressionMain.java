@@ -1,5 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.chunk.integration.transport;
 
+import com.PinkCats.bandwidthoptimizer.test.EmbeddedChannelTestClock;
 import com.PinkCats.bandwidthoptimizer.chunk.classify.ChunkHotspotKind;
 import com.PinkCats.bandwidthoptimizer.chunk.classify.ChunkLaneKind;
 import com.PinkCats.bandwidthoptimizer.chunk.classify.packet.ChunkPacketCoordinate;
@@ -85,7 +86,7 @@ public final class ChunkWatchBoundaryPendingStoreSecurityRegressionMain {
         ChunkWatchBoundaryReusePendingStore.clearPendingFull(channel, first);
         ChunkWatchBoundaryReusePendingStore.rememberProbe(channel, first, new byte[MEBIBYTE]);
         for (int i = 9002; i <= 9010; i++) ChunkWatchBoundaryReusePendingStore.rememberProbe(channel, frame(i), new byte[MEBIBYTE]);
-        channel.advanceTimeBy(30, java.util.concurrent.TimeUnit.SECONDS);
+        EmbeddedChannelTestClock.advance(channel, 30, java.util.concurrent.TimeUnit.SECONDS);
         channel.runScheduledPendingTasks();
         require(ChunkWatchBoundaryReusePendingStore.takePendingFull(channel, first) != null, "Late NACK lost recovery bytes after former TTL");
         require(ChunkWatchBoundaryReusePendingStore.rememberProbe(channel, frame(9011), new byte[32]), "Released budget was not reusable");

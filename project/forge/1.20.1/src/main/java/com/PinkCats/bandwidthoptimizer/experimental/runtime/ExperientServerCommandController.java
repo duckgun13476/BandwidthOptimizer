@@ -1,5 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.experimental.runtime;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ForgeServerCompat;
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
@@ -54,7 +55,7 @@ public final class ExperientServerCommandController {
         }
 
         for (Map.Entry<UUID, PendingServerCommand> entry : PENDING_SERVER_COMMANDS.entrySet()) {
-            ServerPlayer serverPlayer = event.getServer().getPlayerList().getPlayer(entry.getKey());
+            ServerPlayer serverPlayer = ForgeServerCompat.tickServer(event).getPlayerList().getPlayer(entry.getKey());
             if (serverPlayer == null) {
                 PENDING_SERVER_COMMANDS.remove(entry.getKey());
                 continue;
@@ -89,7 +90,7 @@ public final class ExperientServerCommandController {
                 .createCommandSourceStack()
                 .withSuppressedOutput()
                 .withPermission(4);
-        return serverPlayer.getServer().getCommands().performPrefixedCommand(commandSource, command) > 0;
+        return ForgeServerCompat.performCommand(commandSource, command) > 0;
     }
 
     private record PendingServerCommand(String command, int delayTicksRemaining) {

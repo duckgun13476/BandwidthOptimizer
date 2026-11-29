@@ -1,7 +1,7 @@
 package com.PinkCats.bandwidthoptimizer.channel;
 
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
-import com.pinkcats.torque.layer.TorqueLayer;
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ForgeTransportPlatform;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
@@ -32,13 +32,7 @@ public final class ChannelTransportNetworkChannel {
                 PROTOCOL_VERSION::equals,
                 PROTOCOL_VERSION::equals
         );
-        TorqueLayer.platform().network().registerAcceptedPayloadChannel(
-                com.pinkcats.torque.layer.net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
-                        TRANSPORT_PAYLOAD_ID.getNamespace(),
-                        TRANSPORT_PAYLOAD_ID.getPath()
-                ),
-                PROTOCOL_VERSION
-        );
+        ForgeTransportPlatform.registerAcceptedPayload(TRANSPORT_PAYLOAD_ID, PROTOCOL_VERSION);
         Bandwidthoptimizer.LOGGER.info(
                 "[Transport] Registered Forge network channel {} gate={} version={}",
                 TRANSPORT_PAYLOAD_ID,

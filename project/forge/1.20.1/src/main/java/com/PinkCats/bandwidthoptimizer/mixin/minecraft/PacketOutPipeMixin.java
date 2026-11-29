@@ -28,6 +28,7 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.AttributeKey;
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ServerboundCommandCompat;
 import net.minecraft.network.Connection;
 import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.FriendlyByteBuf;
@@ -35,7 +36,6 @@ import net.minecraft.network.PacketEncoder;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -324,10 +324,7 @@ public abstract class PacketOutPipeMixin<T extends PacketListener> implements Pa
 
     @Unique
     private static void bandwidthoptimizer$clearBeforeProxyServerSwitch(ChannelHandlerContext context, Packet<?> packet) {
-        if (!(packet instanceof ServerboundChatCommandPacket commandPacket)) {
-            return;
-        }
-        String command = commandPacket.command();
+        String command = ServerboundCommandCompat.command(packet);
         if (command == null || (!command.equalsIgnoreCase("server") && !command.toLowerCase(java.util.Locale.ROOT).startsWith("server "))) {
             return;
         }

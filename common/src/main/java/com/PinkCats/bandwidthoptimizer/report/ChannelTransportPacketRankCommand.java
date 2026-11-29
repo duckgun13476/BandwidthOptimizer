@@ -1,12 +1,14 @@
 package com.PinkCats.bandwidthoptimizer.report;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.CommandSourceCompat;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.Component;
 
 public final class ChannelTransportPacketRankCommand {
 
@@ -30,7 +32,7 @@ public final class ChannelTransportPacketRankCommand {
     }
 
     private static int root(CommandSourceStack source) {
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "Packet rank commands: /bandwidthoptimizer report packetrank run [ticks] | status"
                         + " ; defaultTicks=" + DEFAULT_CAPTURE_TICKS
         ), false);
@@ -43,7 +45,7 @@ public final class ChannelTransportPacketRankCommand {
                 ChannelTransportPacketRankCaptureManager.startCapture(source.getServer(), source, captureTicks);
         ChannelTransportPacketRankCaptureManager.StatusSnapshot statusSnapshot = startResult.statusSnapshot();
         if (!startResult.started()) {
-            source.sendFailure(Component.literal(
+            source.sendFailure(ComponentCompat.literal(
                     "Packet rank capture is already running. remainingTicks="
                             + statusSnapshot.remainingTicks()
                             + ", capturedPackets="
@@ -54,7 +56,7 @@ public final class ChannelTransportPacketRankCommand {
             return 0;
         }
 
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "Packet rank capture started. ticks="
                         + captureTicks
                         + ", outputDir=bandwidthoptimizer-native/transport-packet-rank"
@@ -67,11 +69,11 @@ public final class ChannelTransportPacketRankCommand {
         ChannelTransportPacketRankCaptureManager.StatusSnapshot statusSnapshot =
                 ChannelTransportPacketRankCaptureManager.snapshotCurrentStatus(source.getServer());
         if (!statusSnapshot.running()) {
-            CommandSourceCompat.sendSuccess(source, Component.literal("Packet rank capture is idle."), false);
+            CommandSourceCompat.sendSuccess(source, ComponentCompat.literal("Packet rank capture is idle."), false);
             return Command.SINGLE_SUCCESS;
         }
 
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "Packet rank capture running. remainingTicks="
                         + statusSnapshot.remainingTicks()
                         + ", capturedPackets="

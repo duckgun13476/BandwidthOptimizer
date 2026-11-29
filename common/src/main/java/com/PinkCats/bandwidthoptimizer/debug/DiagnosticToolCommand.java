@@ -1,5 +1,8 @@
 package com.PinkCats.bandwidthoptimizer.debug;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.CommandSourceCompat;
 import com.PinkCats.bandwidthoptimizer.gate.integration.minecraft.IdleGateBackgroundPacketGate;
 import com.PinkCats.bandwidthoptimizer.server.stat.ServerBandwidthStatsCommand;
@@ -9,7 +12,6 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class DiagnosticToolCommand {
@@ -81,7 +83,7 @@ public final class DiagnosticToolCommand {
     }
 
     private static int list(CommandSourceStack source) {
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 DiagnosticToolRegistry.listText()
                         + "\nUse /bandwidthoptimizer debug <name> to toggle for 30m, "
                         + "/bandwidthoptimizer debug <name> <5-300> to enable for minutes, "
@@ -98,7 +100,7 @@ public final class DiagnosticToolCommand {
         }
         PacketClassTraceDiagnostic.clearSessions();
         DiagnosticSilencer.disableAll();
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 DiagnosticSilencer.disabledText("server")
         ), true);
         return Command.SINGLE_SUCCESS;
@@ -132,7 +134,7 @@ public final class DiagnosticToolCommand {
             boolean enabled,
             String action
     ) {
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "BO debug " + tool.id()
                         + ' ' + action
                         + ' ' + (enabled ? "on" : "off")

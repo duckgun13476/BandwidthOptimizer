@@ -1,5 +1,8 @@
 package com.PinkCats.bandwidthoptimizer.report;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.CommandSourceCompat;
 import com.PinkCats.bandwidthoptimizer.debug.DebugRuntimeConfig;
 import com.mojang.brigadier.Command;
@@ -7,7 +10,6 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.Component;
 
 public final class ChannelTransportCompressionCommand {
 
@@ -30,7 +32,7 @@ public final class ChannelTransportCompressionCommand {
     }
 
     private static int root(CommandSourceStack source) {
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "Transport report commands: /bandwidthoptimizer report transport run [ticks] | status"
                         + " ; defaultTicks=" + DEFAULT_CAPTURE_TICKS
         ), false);
@@ -40,7 +42,7 @@ public final class ChannelTransportCompressionCommand {
     // transport analysis
     private static int run(CommandSourceStack source, int captureTicks) {
         if (!DebugRuntimeConfig.isAnalysisEnabled()) {
-            source.sendFailure(Component.literal(
+            source.sendFailure(ComponentCompat.literal(
                     "Transport report capture is disabled. Set bandwidthoptimizer.debug.analysis=true first."
             ));
             return 0;
@@ -49,7 +51,7 @@ public final class ChannelTransportCompressionCommand {
                 ChannelTransportCompressionCaptureManager.startCapture(source.getServer(), source, captureTicks);
         ChannelTransportCompressionCaptureManager.StatusSnapshot statusSnapshot = startResult.statusSnapshot();
         if (!startResult.started()) {
-            source.sendFailure(Component.literal(
+            source.sendFailure(ComponentCompat.literal(
                     "Transport report is already running. remainingTicks="
                             + statusSnapshot.remainingTicks()
                             + ", capturedPackets="
@@ -60,7 +62,7 @@ public final class ChannelTransportCompressionCommand {
             return 0;
         }
 
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "Transport report capture started. ticks="
                         + captureTicks
                         + ", outputDir=bandwidthoptimizer-native/transport-report"
@@ -71,17 +73,17 @@ public final class ChannelTransportCompressionCommand {
     //  transport status
     private static int status(CommandSourceStack source) {
         if (!DebugRuntimeConfig.isAnalysisEnabled()) {
-            CommandSourceCompat.sendSuccess(source, Component.literal("Transport report is disabled."), false);
+            CommandSourceCompat.sendSuccess(source, ComponentCompat.literal("Transport report is disabled."), false);
             return Command.SINGLE_SUCCESS;
         }
         ChannelTransportCompressionCaptureManager.StatusSnapshot statusSnapshot =
                 ChannelTransportCompressionCaptureManager.snapshotCurrentStatus(source.getServer());
         if (!statusSnapshot.running()) {
-            CommandSourceCompat.sendSuccess(source, Component.literal("Transport report is idle."), false);
+            CommandSourceCompat.sendSuccess(source, ComponentCompat.literal("Transport report is idle."), false);
             return Command.SINGLE_SUCCESS;
         }
 
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "Transport report running. remainingTicks="
                         + statusSnapshot.remainingTicks()
                         + ", capturedPackets="

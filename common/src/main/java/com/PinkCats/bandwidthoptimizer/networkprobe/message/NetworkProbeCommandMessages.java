@@ -1,5 +1,8 @@
 package com.PinkCats.bandwidthoptimizer.networkprobe.message;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.networkprobe.NetworkProbeService;
 import net.minecraft.network.chat.Component;
 
@@ -23,7 +26,7 @@ public final class NetworkProbeCommandMessages {
             case "timeout" -> "Network test timed out; this alone does not prove packet loss.";
             default -> "Network test failed. See the diagnostic report for details.";
         };
-        return player?Component.translatable("command.bandwidthoptimizer.network."+name):Component.literal(english);
+        return player?ComponentCompat.translatable("command.bandwidthoptimizer.network."+name):ComponentCompat.literal(english);
     }
     public static Component feedback(NetworkProbeService.Feedback feedback,boolean player) {
         String name=switch(feedback.status()) {
@@ -35,7 +38,7 @@ public final class NetworkProbeCommandMessages {
         };
         Component message=text(name,player);
         if(feedback.testId()==null) return message;
-        return player?Component.translatable("command.bandwidthoptimizer.network.with_id",message,feedback.testId().toString()):
-                Component.literal(message.getString()+" (test ID: "+feedback.testId()+")");
+        return player?ComponentCompat.translatable("command.bandwidthoptimizer.network.with_id",message,feedback.testId().toString()):
+                ComponentCompat.literal(message.getString()+" (test ID: "+feedback.testId()+")");
     }
 }

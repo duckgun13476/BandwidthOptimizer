@@ -1,6 +1,9 @@
 package com.PinkCats.bandwidthoptimizer.integration.minecraft;
 
+import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
 import java.lang.reflect.Field;
 
@@ -20,6 +23,11 @@ public final class ForgeModLoadingContextCompat {
         }
 
         throw new IllegalStateException("Bandwidth Optimizer failed to resolve current ModLoadingContext");
+    }
+
+    public static void registerConfig(ModLoadingContext context, ModConfig.Type type, ForgeConfigSpec spec) {
+        FMLJavaModLoadingContext extension = context.extension();
+        extension.registerConfig(type, spec);
     }
 
     private static ThreadLocal<?> readContextThreadLocal() {

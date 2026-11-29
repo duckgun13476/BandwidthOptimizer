@@ -1,5 +1,8 @@
 package com.PinkCats.bandwidthoptimizer.networkprobe;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.networkprobe.message.NetworkProbeCommandMessages;
 
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.CommandSourceCompat;
@@ -9,7 +12,6 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.*;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import io.netty.channel.Channel;
 
@@ -40,7 +42,7 @@ public final class NetworkProbeCommand {
         boolean playerSource=source.getEntity() instanceof ServerPlayer;
         if(channel==null || !NetworkProbePackets.canSend(player)) { source.sendFailure(NetworkProbeCommandMessages.text("unavailable",playerSource)); return 0; }
         CommandSourceCompat.sendSuccess(source,NetworkProbeCommandMessages.text("notice",playerSource),false);
-        player.sendSystemMessage(Component.translatable("command.bandwidthoptimizer.network.notice"));
+        ComponentCompat.sendSystemMessage(player, ComponentCompat.translatable("command.bandwidthoptimizer.network.notice"));
         NetworkProbeService.start(channel,mb*1_000_000L,mbps*125_000L,
                 feedback -> source.getServer().execute(() ->
                         CommandSourceCompat.sendSuccess(source,NetworkProbeCommandMessages.feedback(feedback,playerSource),false)));

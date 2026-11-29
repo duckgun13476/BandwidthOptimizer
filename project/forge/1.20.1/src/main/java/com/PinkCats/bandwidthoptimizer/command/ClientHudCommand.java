@@ -1,5 +1,8 @@
 package com.PinkCats.bandwidthoptimizer.command;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import com.PinkCats.bandwidthoptimizer.client.hud.BandwidthOptimizerHudOverlay;
 import com.PinkCats.bandwidthoptimizer.chunk.debug.ChunkClientGapProbe;
@@ -13,7 +16,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -45,7 +47,7 @@ public final class ClientHudCommand {
         long now = System.currentTimeMillis();
         long waitMillis = TOGGLE_COOLDOWN_MILLIS - (now - lastToggleAtMillis);
         if (waitMillis > 0L) {
-            source.sendFailure(Component.literal(
+            source.sendFailure(ComponentCompat.literal(
                     "HUD toggle is on cooldown. Wait " + formatCooldownSeconds(waitMillis) + "s."
             ));
             return 0;
@@ -54,7 +56,7 @@ public final class ClientHudCommand {
         lastToggleAtMillis = now;
         boolean enabled = !BandwidthOptimizerHudOverlay.isEnabled();
         BandwidthOptimizerHudOverlay.setEnabled(enabled);
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "Bandwidth optimizer HUD " + (enabled ? "enabled" : "disabled") + " for this client."
         ), false);
         return Command.SINGLE_SUCCESS;
@@ -93,7 +95,7 @@ public final class ClientHudCommand {
     }
 
     private static int diagnosticToolStatus(CommandSourceStack source) {
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 DiagnosticToolRegistry.listText()
                         + "\nUse /bandwidthoptimizer debug <name> to toggle for 30m, "
                         + "/bandwidthoptimizer debug <name> <5-300> to enable for minutes, "
@@ -116,7 +118,7 @@ public final class ClientHudCommand {
     }
 
     private static void sendDiagnosticToolState(CommandSourceStack source, DiagnosticToolRegistry.Tool tool, boolean enabled) {
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "BO debug " + tool.id()
                         + ' ' + onOff(enabled)
                         + (enabled
@@ -129,7 +131,7 @@ public final class ClientHudCommand {
     private static int disableAllDiagnostics(CommandSourceStack source) {
         DiagnosticSilencer.disableAll();
         ChunkClientGapProbe.setEnabled(false);
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 DiagnosticSilencer.disabledText("local client")
         ), false);
         return Command.SINGLE_SUCCESS;

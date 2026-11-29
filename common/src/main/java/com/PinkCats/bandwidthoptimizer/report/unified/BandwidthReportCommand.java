@@ -1,5 +1,8 @@
 package com.PinkCats.bandwidthoptimizer.report.unified;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.CommandSourceCompat;
 import com.PinkCats.bandwidthoptimizer.report.traffic.PlayerTrafficPeriodArchive;
 import com.mojang.brigadier.Command;
@@ -28,37 +31,37 @@ public final class BandwidthReportCommand {
                 PlayerTrafficPeriodArchive.snapshotCurrent(),
                 null
         );
-        CommandSourceCompat.sendSuccess(source, Component.literal("BO report upload started."), false);
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal("BO report upload started."), false);
         UnifiedBandwidthReportService.uploadWithTrafficHistory(report).whenComplete((result, throwable) -> source.getServer().execute(() -> {
             if (throwable != null) {
-                source.sendFailure(Component.literal("BO report failed: " + throwable.getMessage()));
+                source.sendFailure(ComponentCompat.literal("BO report failed: " + throwable.getMessage()));
                 return;
             }
             if (result.viewerUrl() != null && !result.viewerUrl().isBlank()) {
-                CommandSourceCompat.sendSuccess(source, Component.literal(result.message()), false);
+                CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(result.message()), false);
                 CommandSourceCompat.sendSuccess(source, viewerLink(result.viewerUrl()), false);
             } else if (result.success()) {
                 String suffix = result.localPath() == null ? "" : " File: " + result.localPath();
-                CommandSourceCompat.sendSuccess(source, Component.literal(result.message() + suffix), false);
+                CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(result.message() + suffix), false);
             } else {
-                source.sendFailure(Component.literal(result.message()));
+                source.sendFailure(ComponentCompat.literal(result.message()));
                 if (result.localPath() != null) {
                     boolean player = source.getEntity() instanceof ServerPlayer;
                     CommandSourceCompat.sendSuccess(source, player
-                            ? Component.translatable("command.bandwidthoptimizer.report.saved_file", result.localPath().toString())
-                            : Component.literal("Server report file: " + result.localPath()), false);
+                            ? ComponentCompat.translatable("command.bandwidthoptimizer.report.saved_file", result.localPath().toString())
+                            : ComponentCompat.literal("Server report file: " + result.localPath()), false);
                     if (usesDefaultUploadService()) {
                         CommandSourceCompat.sendSuccess(source, player
-                                ? Component.translatable("command.bandwidthoptimizer.report.manual_upload")
-                                : Component.literal("To upload manually, open the BO statistics website and select the saved JSON file:"), false);
+                                ? ComponentCompat.translatable("command.bandwidthoptimizer.report.manual_upload")
+                                : ComponentCompat.literal("To upload manually, open the BO statistics website and select the saved JSON file:"), false);
                         CommandSourceCompat.sendSuccess(source, viewerLink("https://bostats.torqueflux.com/"), false);
                     } else {
                         CommandSourceCompat.sendSuccess(source, player
-                                ? Component.translatable("command.bandwidthoptimizer.report.custom_upload")
-                                : Component.literal("The report is saved on the server; use your configured report service to upload the JSON file."), false);
+                                ? ComponentCompat.translatable("command.bandwidthoptimizer.report.custom_upload")
+                                : ComponentCompat.literal("The report is saved on the server; use your configured report service to upload the JSON file."), false);
                     }
                     if (player) {
-                        CommandSourceCompat.sendSuccess(source, Component.translatable("command.bandwidthoptimizer.report.server_file"), false);
+                        CommandSourceCompat.sendSuccess(source, ComponentCompat.translatable("command.bandwidthoptimizer.report.server_file"), false);
                     }
                 }
             }
@@ -76,7 +79,7 @@ public final class BandwidthReportCommand {
     }
 
     static Component viewerLink(String viewerUrl) {
-        Component link = Component.literal(viewerUrl).withStyle(ChatFormatting.GRAY);
+        Component link = ComponentCompat.literal(viewerUrl).withStyle(ChatFormatting.GRAY);
         try {
             URI uri = new URI(viewerUrl);
             String scheme = uri.getScheme();

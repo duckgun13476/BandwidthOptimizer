@@ -84,7 +84,7 @@ public final class LatencyProbeWindowRegressionMain {
                 && spikeJson.getAsJsonArray("spikes").get(0).getAsJsonObject().get("peak_ms").getAsDouble()==900.0,
                 "task JSON reports total count and highest eight peaks");
         var translated=LatencyProbeCommandMessages.text("started",true,"2.5");
-        check(translated.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents,"player latency feedback remains translatable");
+        check(ProbeTestTranslation.read(translated) != null,"player latency feedback remains translatable");
         check(LatencyProbeCommandMessages.text("started",false,"2.5").getString().equals(
                 "Latency sampling started: 2.5 seconds, one sample every 500 ms."),"console latency feedback remains formatted English");
         check(cache.get(task.id,start+LatencyProbeTasks.RETENTION)!=null,"running tasks do not use completed retention");

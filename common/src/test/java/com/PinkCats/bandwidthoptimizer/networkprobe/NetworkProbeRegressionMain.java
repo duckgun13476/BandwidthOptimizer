@@ -53,21 +53,23 @@ public final class NetworkProbeRegressionMain {
         for(String[] entry:cases) {
             var feedback=new NetworkProbeService.Feedback(entry[0],null);
             var client=NetworkProbeCommandMessages.feedback(feedback,true);
-            check(client.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents contents
-                    && contents.getKey().equals("command.bandwidthoptimizer.network."+entry[1]),"client retains translation key "+entry[0]);
+            var contents = ProbeTestTranslation.read(client);
+            check(contents != null
+                    && contents.key().equals("command.bandwidthoptimizer.network."+entry[1]),"client retains translation key "+entry[0]);
             var console=NetworkProbeCommandMessages.feedback(feedback,false);
-            check(!(console.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents)
+            check(ProbeTestTranslation.read(console) == null
                     && console.getString().startsWith(entry[1].equals("already_running")?"A network":"Network"),"console receives readable English "+entry[0]);
         }
         UUID id=UUID.randomUUID();
         var withId=NetworkProbeCommandMessages.feedback(new NetworkProbeService.Feedback("completed",id),true);
-        check(withId.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents contents
-                && contents.getKey().endsWith(".with_id") && contents.getArgs()[0] instanceof net.minecraft.network.chat.Component nested
-                && nested.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents
-                && contents.getArgs()[1].equals(id.toString()),"nested client translation and test identity preserved");
+        var contents = ProbeTestTranslation.read(withId);
+        check(contents != null
+                && contents.key().endsWith(".with_id") && contents.arguments()[0] instanceof net.minecraft.network.chat.Component nested
+                && ProbeTestTranslation.read(nested) != null
+                && contents.arguments()[1].equals(id.toString()),"nested client translation and test identity preserved");
         check(NetworkProbeCommandMessages.feedback(new NetworkProbeService.Feedback("completed",id),false).getString()
                 .equals("Network test completed. (test ID: "+id+")"),"console completion preserves test identity");
-        check(NetworkProbeCommandMessages.text("cancel_requested",true).getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents,"cancel request remains translatable");
+        check(ProbeTestTranslation.read(NetworkProbeCommandMessages.text("cancel_requested", true)) != null,"cancel request remains translatable");
         List<NetworkProbeService.Feedback> rejected=new ArrayList<>();
         EmbeddedChannel channel=new EmbeddedChannel();
         NetworkProbeService.start(channel,0,125_000,rejected::add);

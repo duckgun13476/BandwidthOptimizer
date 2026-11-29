@@ -539,6 +539,7 @@ ext.boReadCurseForgeUploadEndpoint = {
 ext.boReadCurseForgeUploadVersionIds = {
     // The legacy upload endpoint expects gameVersionId values, not Core API ids.
     Map<String, Long> minecraftVersionIds = [
+            '1.18.2': 9008L,
             '1.19.2': 9366L,
             '1.20.1': 9990L,
             '1.21.1': 11779L,

@@ -1,5 +1,8 @@
 package com.PinkCats.bandwidthoptimizer.networkprobe;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.mixin.minecraft.ConnectionAccessor;
 import com.PinkCats.bandwidthoptimizer.networkprobe.ui.NetworkAnalysisFlow;
 import com.PinkCats.bandwidthoptimizer.networkprobe.ui.NetworkAnalysisScreenBase;
@@ -51,6 +54,6 @@ public final class NetworkAnalysisClient {
     public static void open(Screen parent){NetworkAnalysisPlatform.screen(new NetworkAnalysisScreen(parent));}
     public static void retry(){FLOW.start(endpoint(),System.nanoTime());wasActive=FLOW.active();}
     public static void cancel(){FLOW.cancel(endpoint());}
-    public static Component toggleLabel(){return Component.translatable(FLOW.armed()?"bo.network.selected":"bo.network.unselected");}
-    public static Component compactToggleLabel(){return Component.literal(FLOW.armed()?"+":"-").withStyle(FLOW.armed()?net.minecraft.ChatFormatting.GREEN:net.minecraft.ChatFormatting.GRAY);}
+    public static Component toggleLabel(){return ComponentCompat.translatable(FLOW.armed()?"bo.network.selected":"bo.network.unselected");}
+    public static Component compactToggleLabel(){return ComponentCompat.literal(FLOW.armed()?"+":"-").withStyle(FLOW.armed()?net.minecraft.ChatFormatting.GREEN:net.minecraft.ChatFormatting.GRAY);}
 }

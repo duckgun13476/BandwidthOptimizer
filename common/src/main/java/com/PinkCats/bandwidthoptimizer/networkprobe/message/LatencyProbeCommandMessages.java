@@ -1,5 +1,8 @@
 package com.PinkCats.bandwidthoptimizer.networkprobe.message;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import net.minecraft.network.chat.Component;
 
 import java.util.Locale;
@@ -9,7 +12,7 @@ public final class LatencyProbeCommandMessages {
     private LatencyProbeCommandMessages() {}
 
     public static Component text(String name, boolean player, Object... args) {
-        if (player) return Component.translatable("command.bandwidthoptimizer.ping." + name, args);
+        if (player) return ComponentCompat.translatable("command.bandwidthoptimizer.ping." + name, args);
         String english = switch (name) {
             case "player_only" -> "Specify a player or all.";
             case "unavailable" -> "Latency sampling is unavailable on this connection.";
@@ -27,6 +30,6 @@ public final class LatencyProbeCommandMessages {
             case "queue_finished" -> "Latency tests finished for %s online players.";
             default -> "Latency sampling failed.";
         };
-        return Component.literal(String.format(Locale.ROOT, english, args));
+        return ComponentCompat.literal(String.format(Locale.ROOT, english, args));
     }
 }

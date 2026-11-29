@@ -1,10 +1,12 @@
 package com.PinkCats.bandwidthoptimizer.debug;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.CommandSourceCompat;
 import com.PinkCats.bandwidthoptimizer.server.stat.ServerBandwidthStatsRegistry;
 import io.netty.channel.Channel;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.Set;
@@ -42,7 +44,7 @@ public final class PacketClassTraceControlService {
         }
 
         PacketClassTraceDiagnostic.configure(channel, classes, minutes, rate);
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "BO packet-class trace enabled on client and server for "
                         + minutes + "m, classes=" + classes.size()
                         + ", maxEventsPerMinute=" + rate
@@ -57,7 +59,7 @@ public final class PacketClassTraceControlService {
         Channel channel = ServerBandwidthStatsRegistry.channelForPlayer(player);
         PacketClassTraceDiagnostic.disable(channel);
         sender.send(player, PacketClassTraceControlPayload.disabled());
-        CommandSourceCompat.sendSuccess(source, Component.literal(
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
                 "BO packet-class trace disabled on client and server"
         ), true);
         return 1;
@@ -78,7 +80,7 @@ public final class PacketClassTraceControlService {
     }
 
     private static int fail(CommandSourceStack source, String message) {
-        CommandSourceCompat.sendSuccess(source, Component.literal("BO packet-class trace: " + message), false);
+        CommandSourceCompat.sendSuccess(source, ComponentCompat.literal("BO packet-class trace: " + message), false);
         return 0;
     }
 

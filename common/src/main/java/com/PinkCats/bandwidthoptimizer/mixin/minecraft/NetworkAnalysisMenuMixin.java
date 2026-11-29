@@ -1,5 +1,8 @@
 package com.PinkCats.bandwidthoptimizer.mixin.minecraft;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.networkprobe.*;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -16,7 +19,7 @@ public abstract class NetworkAnalysisMenuMixin extends Screen {
     @Inject(method="init",at=@At("TAIL"))
     private void bandwidthoptimizer$networkAnalysisMenu(CallbackInfo ci){
         Screen self=(Screen)(Object)this;
-        Button results=NetworkAnalysisPlatform.menuButton(width-22,2,18,Component.literal("N"),Component.translatable("bo.network.open"),()->NetworkAnalysisClient.open(self));
+        Button results=NetworkAnalysisPlatform.menuButton(width-22,2,18,ComponentCompat.literal("N"),ComponentCompat.translatable("bo.network.open"),()->NetworkAnalysisClient.open(self));
         addRenderableWidget(results);
     }
 }

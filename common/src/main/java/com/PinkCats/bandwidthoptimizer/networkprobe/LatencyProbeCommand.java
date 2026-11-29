@@ -1,5 +1,8 @@
 package com.PinkCats.bandwidthoptimizer.networkprobe;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.CommandSourceCompat;
 import com.PinkCats.bandwidthoptimizer.networkprobe.message.LatencyProbeCommandMessages;
 import com.PinkCats.bandwidthoptimizer.mixin.minecraft.ConnectionAccessor;
@@ -51,12 +54,12 @@ public final class LatencyProbeCommand {
                                         .executes(c -> target(c.getSource(),EntityArgument.getPlayer(c,"player"),IntegerArgumentType.getInteger(c,"seconds")*2,false)))));
     }
     private static int startTask(CommandSourceStack source,List<ServerPlayer> players,int seconds) {
-        if(players.isEmpty() || players.size()>1024) {source.sendFailure(Component.literal("BO_PING_TASK_ERROR no_players_or_too_many"));return 0;}
+        if(players.isEmpty() || players.size()>1024) {source.sendFailure(ComponentCompat.literal("BO_PING_TASK_ERROR no_players_or_too_many"));return 0;}
         LatencyProbeTasks cache=TASKS.computeIfAbsent(source.getServer(), ignored -> new LatencyProbeTasks());
         LatencyProbeTasks.Task task=cache.create(players.stream().map(p -> p.getName().getString()).toList(),System.nanoTime());
-        if(task==null) {source.sendFailure(Component.literal("BO_PING_TASK_ERROR cache_full"));return 0;}
+        if(task==null) {source.sendFailure(ComponentCompat.literal("BO_PING_TASK_ERROR cache_full"));return 0;}
         JsonObject accepted=new JsonObject();accepted.addProperty("id",task.id);accepted.addProperty("status","running");accepted.addProperty("count",players.size());
-        send(source,Component.literal("BO_PING_TASK "+accepted));
+        send(source,ComponentCompat.literal("BO_PING_TASK "+accepted));
         List<Integer> indices=java.util.stream.IntStream.range(0,players.size()).boxed().toList();
         new LatencyProbeBatch<>(indices,BATCH_LIMIT,(index,done) -> {
             ServerPlayer player=players.get(index);LatencyProbeTasks.Entry entry=task.entries.get(index);
@@ -72,10 +75,10 @@ public final class LatencyProbeCommand {
     private static int taskResult(CommandSourceStack source,String id,int index) {
         LatencyProbeTasks cache=TASKS.get(source.getServer());
         LatencyProbeTasks.Task task=cache==null?null:cache.get(id,System.nanoTime());
-        if(task==null) {source.sendFailure(Component.literal("BO_PING_TASK_ERROR unknown_or_expired"));return 0;}
-        if(index>=task.entries.size()) {source.sendFailure(Component.literal("BO_PING_TASK_ERROR index_out_of_range"));return 0;}
+        if(task==null) {source.sendFailure(ComponentCompat.literal("BO_PING_TASK_ERROR unknown_or_expired"));return 0;}
+        if(index>=task.entries.size()) {source.sendFailure(ComponentCompat.literal("BO_PING_TASK_ERROR index_out_of_range"));return 0;}
         JsonObject json=LatencyProbeTaskJson.format(task,index);
-        send(source,Component.literal("BO_PING_TASK "+json));return 1;
+        send(source,ComponentCompat.literal("BO_PING_TASK "+json));return 1;
     }
     private static int self(CommandSourceStack source,int samples,boolean list) {
         if(!(source.getEntity() instanceof ServerPlayer player)) {source.sendFailure(text(source,"player_only"));return 0;}
@@ -123,7 +126,7 @@ public final class LatencyProbeCommand {
     private static String ms(long nanos) {return number(nanos/1e6);}
     private static String number(double value) {return String.format(Locale.ROOT,"%.1f",value);}
     private static Component label(boolean labelled,String name,Component message) {
-        return labelled?Component.literal("["+name+"] ").append(message):message;
+        return labelled?ComponentCompat.literal("["+name+"] ").append(message):message;
     }
     private static Component text(CommandSourceStack source,String name,Object...args) {
         return LatencyProbeCommandMessages.text(name,source.getEntity() instanceof ServerPlayer,args);

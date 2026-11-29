@@ -1,5 +1,9 @@
 package com.PinkCats.bandwidthoptimizer.experimental.hotspot;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ForgeServerCompat;
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
+
+
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import it.unimi.dsi.fastutil.shorts.ShortOpenHashSet;
 import it.unimi.dsi.fastutil.shorts.ShortSet;
@@ -187,7 +191,7 @@ public final class ExperientChunkHotspotPathController {
         }
 
         for (Map.Entry<UUID, PathState> entry : PLAYER_PATH_STATES.entrySet()) {
-            ServerPlayer serverPlayer = event.getServer().getPlayerList().getPlayer(entry.getKey());
+            ServerPlayer serverPlayer = ForgeServerCompat.tickServer(event).getPlayerList().getPlayer(entry.getKey());
             if (serverPlayer == null) {
                 PLAYER_PATH_STATES.remove(entry.getKey());
                 PLAYER_CLIENT_COMMAND_TARGET_WAS_AWAY.remove(entry.getKey());
@@ -871,15 +875,15 @@ public final class ExperientChunkHotspotPathController {
         try {
             Object frontText = signBlockEntity.getClass().getMethod("getFrontText").invoke(signBlockEntity);
             Object backText = signBlockEntity.getClass().getMethod("getBackText").invoke(signBlockEntity);
-            frontText = setSignTextLine(frontText, 0, Component.literal(BLOCK_ENTITY_FRONT_LINE_ONE_PREFIX + variantSuffix));
-            frontText = setSignTextLine(frontText, 1, Component.literal(BLOCK_ENTITY_FRONT_LINE_TWO));
-            frontText = setSignTextLine(frontText, 2, Component.literal(BLOCK_ENTITY_FRONT_LINE_THREE));
-            frontText = setSignTextLine(frontText, 3, Component.literal(BLOCK_ENTITY_FRONT_LINE_FOUR));
+            frontText = setSignTextLine(frontText, 0, ComponentCompat.literal(BLOCK_ENTITY_FRONT_LINE_ONE_PREFIX + variantSuffix));
+            frontText = setSignTextLine(frontText, 1, ComponentCompat.literal(BLOCK_ENTITY_FRONT_LINE_TWO));
+            frontText = setSignTextLine(frontText, 2, ComponentCompat.literal(BLOCK_ENTITY_FRONT_LINE_THREE));
+            frontText = setSignTextLine(frontText, 3, ComponentCompat.literal(BLOCK_ENTITY_FRONT_LINE_FOUR));
             frontText = setSignTextGlowing(frontText);
-            backText = setSignTextLine(backText, 0, Component.literal(BLOCK_ENTITY_BACK_LINE_ONE));
-            backText = setSignTextLine(backText, 1, Component.literal(BLOCK_ENTITY_BACK_LINE_TWO));
-            backText = setSignTextLine(backText, 2, Component.literal(BLOCK_ENTITY_BACK_LINE_THREE));
-            backText = setSignTextLine(backText, 3, Component.literal(BLOCK_ENTITY_BACK_LINE_FOUR));
+            backText = setSignTextLine(backText, 0, ComponentCompat.literal(BLOCK_ENTITY_BACK_LINE_ONE));
+            backText = setSignTextLine(backText, 1, ComponentCompat.literal(BLOCK_ENTITY_BACK_LINE_TWO));
+            backText = setSignTextLine(backText, 2, ComponentCompat.literal(BLOCK_ENTITY_BACK_LINE_THREE));
+            backText = setSignTextLine(backText, 3, ComponentCompat.literal(BLOCK_ENTITY_BACK_LINE_FOUR));
             backText = setSignTextGlowing(backText);
             signBlockEntity.getClass().getMethod("setText", frontText.getClass(), boolean.class).invoke(signBlockEntity, frontText, true);
             signBlockEntity.getClass().getMethod("setText", backText.getClass(), boolean.class).invoke(signBlockEntity, backText, false);
@@ -903,13 +907,13 @@ public final class ExperientChunkHotspotPathController {
         }
         try {
             signBlockEntity.getClass().getMethod("setMessage", int.class, Component.class)
-                    .invoke(signBlockEntity, 0, Component.literal(BLOCK_ENTITY_FRONT_LINE_ONE_PREFIX + variantSuffix));
+                    .invoke(signBlockEntity, 0, ComponentCompat.literal(BLOCK_ENTITY_FRONT_LINE_ONE_PREFIX + variantSuffix));
             signBlockEntity.getClass().getMethod("setMessage", int.class, Component.class)
-                    .invoke(signBlockEntity, 1, Component.literal(BLOCK_ENTITY_FRONT_LINE_TWO));
+                    .invoke(signBlockEntity, 1, ComponentCompat.literal(BLOCK_ENTITY_FRONT_LINE_TWO));
             signBlockEntity.getClass().getMethod("setMessage", int.class, Component.class)
-                    .invoke(signBlockEntity, 2, Component.literal(BLOCK_ENTITY_FRONT_LINE_THREE));
+                    .invoke(signBlockEntity, 2, ComponentCompat.literal(BLOCK_ENTITY_FRONT_LINE_THREE));
             signBlockEntity.getClass().getMethod("setMessage", int.class, Component.class)
-                    .invoke(signBlockEntity, 3, Component.literal(BLOCK_ENTITY_FRONT_LINE_FOUR));
+                    .invoke(signBlockEntity, 3, ComponentCompat.literal(BLOCK_ENTITY_FRONT_LINE_FOUR));
         } catch (ReflectiveOperationException ignored) {
         }
     }
@@ -1238,7 +1242,7 @@ public final class ExperientChunkHotspotPathController {
                 + formatDouble(targetY)
                 + " "
                 + formatDouble(targetZ);
-        return serverPlayer.getServer().getCommands().performPrefixedCommand(commandSource, command) > 0;
+        return ForgeServerCompat.performCommand(commandSource, command) > 0;
     }
 
     private static boolean teleportPlayerToLevel(
@@ -1269,7 +1273,7 @@ public final class ExperientChunkHotspotPathController {
                 + formatDouble(targetY)
                 + " "
                 + formatDouble(targetZ);
-        return serverPlayer.getServer().getCommands().performPrefixedCommand(commandSource, command) > 0;
+        return ForgeServerCompat.performCommand(commandSource, command) > 0;
     }
 
     private static String resolveDimensionName(ServerLevel serverLevel) {
@@ -1286,7 +1290,7 @@ public final class ExperientChunkHotspotPathController {
         if (ExperientChunkHotspotPathRuntimeConfig.shouldUseRunAllMarkerExit()) {
             return;
         }
-        serverPlayer.connection.disconnect(Component.literal("BandwidthOptimizer experient path completed"));
+        serverPlayer.connection.disconnect(ComponentCompat.literal("BandwidthOptimizer experient path completed"));
     }
 
     private static String formatDouble(double value) {

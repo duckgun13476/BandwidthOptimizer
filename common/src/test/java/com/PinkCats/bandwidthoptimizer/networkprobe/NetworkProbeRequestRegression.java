@@ -1,5 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.networkprobe;
 
+import com.PinkCats.bandwidthoptimizer.test.EmbeddedChannelTestClock;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.nio.ByteBuffer;
 import java.util.*;
@@ -49,7 +50,7 @@ final class NetworkProbeRequestRegression {
             check(next.waiting() && NetworkProbeService.current(client)==null,"old grant cannot start new request");
             NetworkProbeService.cancel(client,cancelled.id(),cs); client.runPendingTasks();
             check(next.waiting(),"old UI ticket cannot cancel current request");
-            client.advanceTimeBy(6,TimeUnit.SECONDS); client.runScheduledPendingTasks();
+            EmbeddedChannelTestClock.advance(client, 6,TimeUnit.SECONDS); client.runScheduledPendingTasks();
             check(next.status().equals("authorization_timeout"),"authorization deadline explicit");
             NetworkProbeService.receive(client,false,offer(next.id()).encode(),cs);
             check(NetworkProbeService.current(client)==null,"late grant after timeout ignored");
