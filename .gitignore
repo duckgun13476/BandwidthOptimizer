@@ -25,6 +25,7 @@ logs
 /api.properties
 /COMPAT/
 /tools/*
+!/tools/bo-vault-direct.py
 !/tools/network-fault-lab/
 /tools/network-fault-lab/*
 !/tools/network-fault-lab/Dockerfile

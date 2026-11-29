@@ -82,13 +82,13 @@ ext.boReadPublishingProperties = {
         }
         def extras = rootProject.extensions.extraProperties
         if (!extras.has('boVaultPublishingCredentials')) {
-            File reader = new File(boPublishingRepositoryRootDir, 'tools/bo-vault-read.py')
+            File reader = new File(boPublishingRepositoryRootDir, 'tools/bo-vault-direct.py')
             Process process
             try {
-                process = new ProcessBuilder('ssh', '-T', '-o', 'BatchMode=yes',
-                        '-o', 'ConnectTimeout=8', 'synology-nas', 'python3', '-')
+                def python = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') ? ['py', '-3', '-B'] : ['python3', '-B']
+                process = new ProcessBuilder(python + [reader.absolutePath])
                         .redirectError(ProcessBuilder.Redirect.DISCARD).start()
-                process.outputStream.withCloseable { it.write(reader.bytes) }
+                process.outputStream.close()
                 if (!process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)) {
                     process.destroyForcibly()
                     throw new GradleException('BO Vault credential retrieval timed out')
