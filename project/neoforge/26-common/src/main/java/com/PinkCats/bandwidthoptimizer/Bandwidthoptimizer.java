@@ -78,8 +78,16 @@ public class Bandwidthoptimizer {
         PacketClassTraceNetworkChannel.register();
         NeoForge.EVENT_BUS.register(this);
         modEventBus.addListener(this::commonSetup);
-        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        modContainer.registerConfig(localConfigType(), Config.SPEC, MODID + "-common.toml");
         modContainer.registerConfig(ModConfig.Type.CLIENT, ClientChunkCacheConfig.SPEC);
+    }
+
+    private static ModConfig.Type localConfigType() {
+        try {
+            return ModConfig.Type.valueOf("LOCAL");
+        } catch (IllegalArgumentException renamedIn263) {
+            return ModConfig.Type.valueOf("COMMON");
+        }
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {

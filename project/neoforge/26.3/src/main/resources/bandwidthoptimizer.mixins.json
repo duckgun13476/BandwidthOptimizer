@@ -1,0 +1,43 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.PinkCats.bandwidthoptimizer.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "refmap": "bandwidthoptimizer.refmap.json",
+  "mixins": [
+    "lightmanscurrency.CurrencyTraderSyncMixin",
+    "lightmanscurrency.CurrencyBankCacheMixin",
+    "lightmanscurrency.CurrencyPacketBarrierMixin",
+    "lightmanscurrency.CurrencyConnectionBarrierMixin",
+    "neoforge.GenericPacketSplitterMixin",
+    "createsifter.SifterCycleSyncMixin",
+    "createsifter.SifterSendDataMixin",
+    "create.CreateControlledContraptionEntityMixin",
+    "create.CreateGantryContraptionEntityMixin",
+    "minecraft.ClientboundSectionBlocksUpdatePacketAccessor",
+    "minecraft.ClientboundMoveEntityPacketAccessor",
+    "minecraft.EntityLevelAccessor",
+    "minecraft.ConnectionAccessor",
+    "minecraft.ConnectionBandwidthStatsMixin",
+    "minecraft.ConnectionSendBoundaryMixin",
+    "minecraft.InternetProbeFrameDecoderMixin",
+    "minecraft.PacketOutPipeMixin",
+    "minecraft.PacketInPipeMixin",
+    "minecraft.ServerGamePacketListenerImplAccessor",
+    "minecraft.ServerKeepAliveTimeoutBoundaryMixin"
+  ],
+  "client": [
+    "minecraft.LoadedChunkCacheRefreshMixin",
+    "minecraft.ChunkSnapshotDataAccessor",
+    "minecraft.MinecraftDisconnect26Mixin",
+    "neoforge.ClientPayloadContextMixin",
+    "minecraft.NetworkAnalysisTickMixin",
+    "minecraft.NetworkAnalysisMenuMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

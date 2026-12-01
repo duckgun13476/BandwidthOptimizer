@@ -1,6 +1,7 @@
 package com.PinkCats.bandwidthoptimizer.mixin.minecraft;
 
 import com.PinkCats.bandwidthoptimizer.debug.ClientPacketHandleDiagnosticProbe;
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.PlayPacketCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -62,8 +63,8 @@ public abstract class ClientPacketListenerChunkHandleMixin {
         boolean cached = bandwidthoptimizer$isChunkCached(packet);
         ClientPacketHandleDiagnosticProbe.BO_Diag_cacheChunkHandle(
                 "chunk",
-                packet == null ? 0 : packet.getX(),
-                packet == null ? 0 : packet.getZ(),
+                packet == null ? 0 : PlayPacketCompat.x(packet),
+                packet == null ? 0 : PlayPacketCompat.z(packet),
                 0,
                 cached
         );
@@ -90,7 +91,7 @@ public abstract class ClientPacketListenerChunkHandleMixin {
         }
         try {
             ClientChunkCache chunkCache = this.level.getChunkSource();
-            LevelChunk chunk = chunkCache.getChunk(packet.getX(), packet.getZ(), ChunkStatus.FULL, false);
+            LevelChunk chunk = chunkCache.getChunk(PlayPacketCompat.x(packet), PlayPacketCompat.z(packet), ChunkStatus.FULL, false);
             return chunk != null;
         } catch (Throwable throwable) {
             return false;

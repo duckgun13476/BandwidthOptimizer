@@ -69,6 +69,7 @@ BandwidthOptimizer 在 Minecraft 或加载器完成数据包编码后观察完�
 | NeoForge | 1.21.1 | Release |
 | NeoForge | 26.1.2 | Release |
 | NeoForge | 26.2 | Beta |
+| NeoForge | 26.3 | Beta |
 
 ## 安装
 

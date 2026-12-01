@@ -1,5 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.experimental.hotspot;
 
+import com.PinkCats.bandwidthoptimizer.integration.minecraft.SignTextCompat;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
@@ -802,20 +803,18 @@ public final class ExperientChunkHotspotPathController {
 
 
     private static void applyBlockEntityProbeText(SignBlockEntity signBlockEntity, String variantSuffix) {
-        SignText frontText = signBlockEntity.getFrontText()
-                .setMessage(0, Component.literal(BLOCK_ENTITY_FRONT_LINE_ONE_PREFIX + variantSuffix))
-                .setMessage(1, Component.literal(BLOCK_ENTITY_FRONT_LINE_TWO))
-                .setMessage(2, Component.literal(BLOCK_ENTITY_FRONT_LINE_THREE))
-                .setMessage(3, Component.literal(BLOCK_ENTITY_FRONT_LINE_FOUR))
-                .setHasGlowingText(true);
-        SignText backText = signBlockEntity.getBackText()
-                .setMessage(0, Component.literal(BLOCK_ENTITY_BACK_LINE_ONE))
-                .setMessage(1, Component.literal(BLOCK_ENTITY_BACK_LINE_TWO))
-                .setMessage(2, Component.literal(BLOCK_ENTITY_BACK_LINE_THREE))
-                .setMessage(3, Component.literal(BLOCK_ENTITY_BACK_LINE_FOUR))
-                .setHasGlowingText(true);
-        signBlockEntity.setText(frontText, true);
-        signBlockEntity.setText(backText, false);
+        SignText frontText = SignTextCompat.withGlowingLines(SignTextCompat.get(signBlockEntity, true),
+                Component.literal(BLOCK_ENTITY_FRONT_LINE_ONE_PREFIX + variantSuffix),
+                Component.literal(BLOCK_ENTITY_FRONT_LINE_TWO),
+                Component.literal(BLOCK_ENTITY_FRONT_LINE_THREE),
+                Component.literal(BLOCK_ENTITY_FRONT_LINE_FOUR));
+        SignText backText = SignTextCompat.withGlowingLines(SignTextCompat.get(signBlockEntity, false),
+                Component.literal(BLOCK_ENTITY_BACK_LINE_ONE),
+                Component.literal(BLOCK_ENTITY_BACK_LINE_TWO),
+                Component.literal(BLOCK_ENTITY_BACK_LINE_THREE),
+                Component.literal(BLOCK_ENTITY_BACK_LINE_FOUR));
+        SignTextCompat.set(signBlockEntity, frontText, true);
+        SignTextCompat.set(signBlockEntity, backText, false);
     }
 
     private static void broadcastBlockEntityProbeUpdate(

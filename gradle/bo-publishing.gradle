@@ -579,8 +579,8 @@ ext.boReadCurseForgeUploadMetadata = {
             displayName  : boReadPublishDisplayName(),
             releaseType  : boReadPublishVersionType()
     ]
-    if (minecraft_version.toString() == '26.3' && boReadPublishCurseForgeLoaders() == ['Fabric']) {
-        metadata.gameVersionNames = ['26.3', 'Fabric', 'Client', 'Server']
+    if (minecraft_version.toString() == '26.3') {
+        metadata.gameVersionNames = ['26.3'] + boReadPublishCurseForgeLoaders() + ['Client', 'Server']
     } else {
         metadata.gameVersions = boReadCurseForgeUploadVersionIds()
     }

@@ -11,7 +11,8 @@ def boPublishableProjectPaths = [
         ':fabric-26.3',
         ':neoforge-1.21.1',
         ':neoforge-26.1.2',
-        ':neoforge-26.2'
+        ':neoforge-26.2',
+        ':neoforge-26.3'
 ]
 
 def boSupplyChainSourceViolations = { Map<String, String> sources ->

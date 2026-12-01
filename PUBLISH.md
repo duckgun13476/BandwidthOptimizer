@@ -174,6 +174,7 @@ mod combination or proxy topology.
 | NeoForge | 1.21.1 | Release |
 | NeoForge | 26.1.2 | Release |
 | NeoForge | 26.2 | Beta |
+| NeoForge | 26.3 | Beta |
 
 ## Installation
 

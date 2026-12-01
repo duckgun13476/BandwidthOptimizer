@@ -122,6 +122,7 @@ Choose the build matching both the Minecraft version and loader.
 | NeoForge | 1.21.1 | Release |
 | NeoForge | 26.1.2 | Release |
 | NeoForge | 26.2 | Beta |
+| NeoForge | 26.3 | Beta |
 
 ## Installation
 
