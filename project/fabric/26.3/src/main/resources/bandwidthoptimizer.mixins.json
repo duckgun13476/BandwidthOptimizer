@@ -29,7 +29,7 @@
     "minecraft.FabricClientCommandDispatchMixin",
     "minecraft.LoadedChunkCacheRefreshMixin",
     "minecraft.ChunkSnapshotDataAccessor",
-    "minecraft.RequiredPeerLoginAccessor",
+    "minecraft.RequiredPeerConfigurationMixin",
     "minecraft.MinecraftDisconnect26Mixin",
     "minecraft.NetworkAnalysisTickMixin",
     "minecraft.NetworkAnalysisMenuMixin"

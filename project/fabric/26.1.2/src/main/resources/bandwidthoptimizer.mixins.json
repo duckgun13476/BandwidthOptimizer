@@ -30,7 +30,7 @@
     "minecraft.LoadedChunkCacheRefreshMixin",
     "minecraft.ChunkSnapshotDataAccessor",
     "minecraft.ChunkSnapshotLightAccessor",
-    "minecraft.RequiredPeerLoginAccessor",
+    "minecraft.RequiredPeerConfigurationMixin",
     "minecraft.PauseScreenDisconnect26Mixin",
     "minecraft.NetworkAnalysisTickMixin",
     "minecraft.NetworkAnalysisMenuMixin"
