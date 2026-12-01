@@ -1,8 +1,16 @@
 package com.PinkCats.bandwidthoptimizer;
 
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 
 public class Config {
     private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
+    private static final String PERSISTENT_RECIPE_DELTA_KEY = "persistent_recipe_delta_enabled";
 
     public static final ForgeConfigSpec.BooleanValue ENABLE_OPTIMIZER_STATS_LOGS;
     public static final ForgeConfigSpec.BooleanValue ENABLE_TEST_MODE;
@@ -128,7 +136,7 @@ public class Config {
 
         ENABLE_PERSISTENT_RECIPE_DELTA = BUILDER
                 .comment("Persist exact recipe packet bases and transfer verified byte deltas after negotiation.")
-                .define("persistent_recipe_delta_enabled", true);
+                .define(PERSISTENT_RECIPE_DELTA_KEY, true);
 
         BUILDER.pop();
 
@@ -222,7 +230,8 @@ public class Config {
                 ENABLE_BATCH_ZSTD.get(),
                 ENABLE_BATCH_STREAMING_ZSTD.get(),
                 ENABLE_ASYNC_PLAY_BATCH_ENCODING.get(),
-                ENABLE_PERSISTENT_RECIPE_DELTA.get(),
+                readPersistentRecipeDelta(FabricLoader.getInstance().getConfigDir()
+                        .resolve("bandwidthoptimizer-common.toml")),
                 BATCH_ZSTD_LEVEL.get(),
                 BATCH_STREAMING_ZSTD_LEVEL.get(),
                 BATCH_SHA256_DICTIONARY_MAX_PACKET_BYTES.get(),
@@ -238,6 +247,39 @@ public class Config {
                 STATS_LOG_INTERVAL_MINUTES.get(),
                 DEBUG_ANALYSIS.get()
         );
+    }
+
+    private static boolean readPersistentRecipeDelta(Path configPath) {
+        boolean defaultValue = ENABLE_PERSISTENT_RECIPE_DELTA.get();
+        try (BufferedReader reader = Files.newBufferedReader(configPath)) {
+            boolean inPlayBatch = false;
+            String line;
+            while ((line = reader.readLine()) != null) {
+                int comment = line.indexOf('#');
+                String entry = (comment < 0 ? line : line.substring(0, comment)).trim();
+                if (entry.startsWith("[") && entry.endsWith("]")) {
+                    inPlayBatch = "play-batch".equals(entry.substring(1, entry.length() - 1).trim());
+                } else if (inPlayBatch) {
+                    int separator = entry.indexOf('=');
+                    if (separator < 0 || !PERSISTENT_RECIPE_DELTA_KEY.equals(entry.substring(0, separator).trim())) {
+                        continue;
+                    }
+                    String value = entry.substring(separator + 1).trim();
+                    if ("true".equals(value) || "false".equals(value)) {
+                        return Boolean.parseBoolean(value);
+                    }
+                    Bandwidthoptimizer.LOGGER.warn("[Config] Expected a boolean for play-batch.{} in {}",
+                            PERSISTENT_RECIPE_DELTA_KEY, configPath);
+                    break;
+                }
+            }
+        } catch (NoSuchFileException ignored) {
+            return defaultValue;
+        } catch (IOException exception) {
+            Bandwidthoptimizer.LOGGER.warn("[Config] Could not read {}. Using the default recipe delta setting.",
+                    configPath, exception);
+        }
+        return defaultValue;
     }
 
     public static void applyRuntimeConfig(RuntimeConfig runtimeConfig) {
