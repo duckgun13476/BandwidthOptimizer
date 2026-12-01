@@ -18,9 +18,12 @@ public final class NetworkProbeReports {
         }
     }
     private static final class Holder {
+        private static final long MAX_FILE_BYTES = 1024L * 1024L;
+        // The writer reserves two bytes per character plus 64 bytes of overhead per line.
+        private static final long MAX_QUEUED_BYTES = Character.BYTES * MAX_FILE_BYTES + 64L;
         static final BoundedDiagnosticFileWriter WRITER=new BoundedDiagnosticFileWriter(
                 BandwidthOptimizerOutputPaths.resolve("diagnostics/network","probes.jsonl").toAbsolutePath().normalize(),
-                "network-probes",32,256*1024L,1024*1024L,8);
+                "network-probes",32,MAX_QUEUED_BYTES,MAX_FILE_BYTES,8);
         static { Runtime.getRuntime().addShutdownHook(new Thread(WRITER::close,"bo-network-report-close")); }
     }
 }
