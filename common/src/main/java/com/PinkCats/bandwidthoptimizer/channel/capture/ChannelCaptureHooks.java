@@ -91,9 +91,9 @@ public final class ChannelCaptureHooks {
         }
 
         int readableBytes = encodedBuffer.readableBytes();
-        byte[] encodedBytes = shouldCaptureInboundPreDecodePayload()
-                ? copyInboundCandidateBytes(encodedBuffer)
-                : new byte[0];
+        int captureLimit = inboundPayloadLimit();
+        byte[] encodedBytes = copyBytes(encodedBuffer, encodedBuffer.readerIndex(),
+                encodedBuffer.readerIndex() + Math.min(readableBytes, captureLimit));
         ChannelCapturedFrame frame = new ChannelCapturedFrame(
                 readChannelId(context),
                 "INBOUND",
@@ -163,14 +163,13 @@ public final class ChannelCaptureHooks {
         return bytes;
     }
 
-    private static byte[] copyInboundCandidateBytes(ByteBuf buffer) {
+    private static int inboundPayloadLimit() {
         int maxPayloadBytes = ChannelDecoderExceptionDumpConfig.maxPayloadBytes();
-        if (maxPayloadBytes <= 0) {
-            return new byte[0];
+        if (shouldCaptureFramePayload()) {
+            return maxPayloadBytes;
         }
-        int startIndex = buffer.readerIndex();
-        int endIndex = Math.min(buffer.writerIndex(), startIndex + maxPayloadBytes);
-        return copyBytes(buffer, startIndex, endIndex);
+        return ChannelDecoderExceptionDumpConfig.isEnabled()
+                ? Math.min(maxPayloadBytes, ChannelDecoderExceptionDumper.DETAIL_PREFIX_BYTES) : 0;
     }
 
     private static String readProtocolName(ChannelHandlerContext context) {
@@ -201,7 +200,4 @@ public final class ChannelCaptureHooks {
                 || ChannelTransportCompressionCaptureManager.isCaptureActive();
     }
 
-    private static boolean shouldCaptureInboundPreDecodePayload() {
-        return shouldCaptureFramePayload() || ChannelDecoderExceptionDumpConfig.isEnabled();
-    }
 }

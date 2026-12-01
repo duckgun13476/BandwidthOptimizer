@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public final class ChannelDecoderExceptionDumper {
 
+    static final int DETAIL_PREFIX_BYTES = 2048;
     static final int MAX_DUMPS_PER_CONNECTION = 50;
     private static final AttributeKey<AtomicInteger> DUMP_COUNT_KEY =
             AttributeKey.valueOf("bandwidthoptimizer:decoder_exception_dump_count");
@@ -41,7 +42,7 @@ public final class ChannelDecoderExceptionDumper {
                 byte[] bytes = frame.encodedBytes();
                 ChannelCapturedFrame bounded = new ChannelCapturedFrame(frame.channelId(), frame.direction(),
                         frame.protocolName(), frame.packetClassName(), frame.packetId(), frame.byteLength(),
-                        java.util.Arrays.copyOf(bytes, Math.min(bytes.length, 2048)), frame.capturedAtMillis());
+                        java.util.Arrays.copyOf(bytes, Math.min(bytes.length, DETAIL_PREFIX_BYTES)), frame.capturedAtMillis());
                 detail = com.google.gson.JsonParser.parseString(toJson(bounded, throwable)).getAsJsonObject();
             }
             detail.addProperty("candidate_available", frame != null);

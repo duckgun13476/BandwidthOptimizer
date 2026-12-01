@@ -25,6 +25,7 @@ public final class ChannelDecoderExceptionDumperRegressionMain {
         String previousOutput = System.getProperty(BandwidthOptimizerOutputPaths.OUTPUT_DIRECTORY_PROPERTY);
         System.setProperty(BandwidthOptimizerOutputPaths.OUTPUT_DIRECTORY_PROPERTY, output.toString());
         try {
+            verifyDefaultCapturePrefix();
             verifyInitialFailureDoesNotWrite(output);
             verifyEstablishedFailureUsesBoundedHistory(output);
             var holder = Class.forName("com.PinkCats.bandwidthoptimizer.debug.ConnectionFailureReport$Holder");
@@ -55,6 +56,24 @@ public final class ChannelDecoderExceptionDumperRegressionMain {
                 System.setProperty(BandwidthOptimizerOutputPaths.OUTPUT_DIRECTORY_PROPERTY, previousOutput);
             }
             deleteRecursively(output);
+        }
+    }
+
+    private static void verifyDefaultCapturePrefix() {
+        EmbeddedChannel channel = channel();
+        var buffer = io.netty.buffer.Unpooled.buffer(8193).writeZero(8193);
+        try {
+            buffer.readerIndex(1);
+            buffer.setByte(1, 7);
+            var candidate = ChannelCaptureHooks.beginInboundPreDecode(channel.pipeline().firstContext(), buffer);
+            if (candidate.byteLength() != 8192 || candidate.encodedBytes().length != 2048
+                    || candidate.packetId() != 7 || buffer.readerIndex() != 1) {
+                throw new AssertionError("Default decode candidate must preserve packet identity and only copy the report prefix");
+            }
+        } finally {
+            ChannelCaptureHooks.clearInboundDecodeCandidate(channel);
+            buffer.release();
+            channel.finishAndReleaseAll();
         }
     }
 

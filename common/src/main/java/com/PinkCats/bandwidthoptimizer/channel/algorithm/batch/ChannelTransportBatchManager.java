@@ -666,7 +666,7 @@ public final class ChannelTransportBatchManager {
     }
 
     private static void captureInboundReplay(ChannelHandlerContext context, byte[] packetBytes, Packet<?> packet) {
-        ByteBuf restoredBuffer = Unpooled.wrappedBuffer(copyBytesOrEmpty(packetBytes));
+        ByteBuf restoredBuffer = Unpooled.wrappedBuffer(packetBytes);
         try {
             int outputSizeBeforeDecode = 0;
             List<Object> decodedPackets = new ArrayList<>(1);
