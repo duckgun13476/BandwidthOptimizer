@@ -9,6 +9,7 @@ import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportNetworkChannel;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.batch.ChannelTransportBatchManager;
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.CustomPayloadPacketCompat;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundUpdateRecipesPacket;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -91,11 +92,7 @@ public final class RecipeSyncNegotiationGate {
     }
 
     public static boolean isRecipePacket(Object packet) {
-        if (packet == null) {
-            return false;
-        }
-        String name = packet.getClass().getName();
-        return name.endsWith("ClientboundUpdateRecipesPacket");
+        return packet instanceof ClientboundUpdateRecipesPacket;
     }
 
     private static void release(Channel channel, long generation) {
