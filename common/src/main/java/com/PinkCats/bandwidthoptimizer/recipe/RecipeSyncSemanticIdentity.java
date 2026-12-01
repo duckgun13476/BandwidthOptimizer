@@ -7,10 +7,9 @@ final class RecipeSyncSemanticIdentity {
 
     private RecipeSyncSemanticIdentity() {}
 
-    static String resolve(Packet<?> packet, byte[] rawPacketBytes) {
-        String rawHash = RecipeSyncDeltaCodec.sha256(rawPacketBytes);
+    static String resolve(Packet<?> packet, String rawHash) {
         try {
-            String semanticHash = RecipeSyncSemanticCompat.semanticHash(packet, rawPacketBytes);
+            String semanticHash = RecipeSyncSemanticCompat.semanticHash(packet, rawHash);
             return RecipeSyncDeltaCodec.isHash(semanticHash) ? semanticHash : rawHash;
         } catch (RuntimeException ignored) {
             return rawHash;

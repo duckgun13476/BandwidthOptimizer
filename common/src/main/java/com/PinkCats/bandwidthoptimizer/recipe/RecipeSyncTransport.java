@@ -38,8 +38,7 @@ public final class RecipeSyncTransport {
         if (!canEncode(context, protocolName, packet, originalPacketBytes)) {
             return EncodeResult.bypass();
         }
-        String semanticHash = RecipeSyncSemanticIdentity.resolve(packet, originalPacketBytes);
-        return encodeRecipe(context, packet, originalPacketBytes, semanticHash, null);
+        return encodeRecipe(context, packet, originalPacketBytes, null, null);
     }
 
     static EncodeResult tryEncode(
@@ -60,7 +59,7 @@ public final class RecipeSyncTransport {
             String semanticHash,
             RecipeSyncStructuralView structuralView
     ) {
-        if (!canEncode(context, protocolName, packet, originalPacketBytes)) {
+        if (!canEncode(context, protocolName, packet, originalPacketBytes) || !RecipeSyncDeltaCodec.isHash(semanticHash)) {
             return EncodeResult.bypass();
         }
         return encodeRecipe(context, packet, originalPacketBytes, semanticHash, structuralView);
@@ -81,17 +80,17 @@ public final class RecipeSyncTransport {
             ChannelHandlerContext context, Packet<?> packet, byte[] originalPacketBytes,
             String semanticHash, RecipeSyncStructuralView structuralView
     ) {
-        if (!RecipeSyncDeltaCodec.isHash(semanticHash)) {
-            return EncodeResult.bypass();
-        }
         String scopeHash = ChunkPersistentServerScope.currentScopeHash();
         if (!RecipeSyncDeltaCodec.isHash(scopeHash)) {
             return EncodeResult.bypass();
         }
-        String targetHash = RecipeSyncDeltaCodec.sha256(originalPacketBytes);
         ChannelTransportSession session = ChannelTransportStateManager.getOrCreateSession(context.channel());
         if (!session.isOutboundRecipeNegotiated()) {
             return EncodeResult.bypass();
+        }
+        String targetHash = RecipeSyncDeltaCodec.sha256(originalPacketBytes);
+        if (semanticHash == null) {
+            semanticHash = RecipeSyncSemanticIdentity.resolve(packet, targetHash);
         }
         ChannelTransportSession.RecipeBaseReference semanticBase =
                 session.outboundRecipeReference(scopeHash, semanticHash);

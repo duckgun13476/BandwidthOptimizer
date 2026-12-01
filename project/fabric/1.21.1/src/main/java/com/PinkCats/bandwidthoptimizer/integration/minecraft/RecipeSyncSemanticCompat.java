@@ -1,6 +1,5 @@
 package com.PinkCats.bandwidthoptimizer.integration.minecraft;
 
-import com.PinkCats.bandwidthoptimizer.recipe.RecipeSyncDeltaCodec;
 import com.PinkCats.bandwidthoptimizer.recipe.RecipeSyncStructuralView;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
@@ -17,8 +16,8 @@ import java.util.ArrayList;
 public final class RecipeSyncSemanticCompat {
     private RecipeSyncSemanticCompat() {}
 
-    public static String semanticHash(Packet<?> packet, byte[] rawPacketBytes) {
-        return RecipeSyncDeltaCodec.sha256(rawPacketBytes);
+    public static String semanticHash(Packet<?> packet, String rawHash) {
+        return rawHash;
     }
 
     public static RecipeSyncStructuralView structuralView(Packet<?> packet, byte[] rawPacketBytes) {

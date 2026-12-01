@@ -68,10 +68,11 @@ public final class RecipeSyncRunAllProbe {
         if (event >= MAX_EVENTS) {
             return;
         }
+        String rawHash = RecipeSyncDeltaCodec.sha256(restoredPacketBytes);
         String semanticHash;
         boolean semanticValid;
         try {
-            semanticHash = RecipeSyncSemanticCompat.semanticHash(packet, restoredPacketBytes);
+            semanticHash = RecipeSyncSemanticCompat.semanticHash(packet, rawHash);
             semanticValid = RecipeSyncDeltaCodec.isHash(semanticHash);
         } catch (RuntimeException exception) {
             semanticHash = "";
@@ -82,7 +83,7 @@ public final class RecipeSyncRunAllProbe {
                 + "\tchannel=" + (channel == null ? "" : channel.id().asShortText())
                 + "\tpacket_class=" + packet.getClass().getName()
                 + "\toriginal_bytes=" + restoredPacketBytes.length
-                + "\traw_hash=" + RecipeSyncDeltaCodec.sha256(restoredPacketBytes)
+                + "\traw_hash=" + rawHash
                 + "\tsemantic_hash=" + safeHash(semanticHash)
                 + "\tsemantic_valid=" + semanticValid
                 + System.lineSeparator();
