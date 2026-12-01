@@ -35,10 +35,11 @@ public final class RecipeSyncTransport {
             Packet<?> packet,
             byte[] originalPacketBytes
     ) {
-        String semanticHash = originalPacketBytes == null || originalPacketBytes.length == 0
-                ? ""
-                : RecipeSyncSemanticIdentity.resolve(packet, originalPacketBytes);
-        return tryEncode(context, protocolName, packet, originalPacketBytes, semanticHash, null);
+        if (!canEncode(context, protocolName, packet, originalPacketBytes)) {
+            return EncodeResult.bypass();
+        }
+        String semanticHash = RecipeSyncSemanticIdentity.resolve(packet, originalPacketBytes);
+        return encodeRecipe(context, packet, originalPacketBytes, semanticHash, null);
     }
 
     static EncodeResult tryEncode(
@@ -59,13 +60,28 @@ public final class RecipeSyncTransport {
             String semanticHash,
             RecipeSyncStructuralView structuralView
     ) {
-        if (!RecipeSyncRuntimeConfig.isEnabled()
-                || context == null
-                || !"PLAY".equalsIgnoreCase(protocolName)
-                || !RecipeSyncNegotiationGate.isRecipePacket(packet)
-                || originalPacketBytes == null
-                || originalPacketBytes.length == 0
-                || !RecipeSyncDeltaCodec.isHash(semanticHash)) {
+        if (!canEncode(context, protocolName, packet, originalPacketBytes)) {
+            return EncodeResult.bypass();
+        }
+        return encodeRecipe(context, packet, originalPacketBytes, semanticHash, structuralView);
+    }
+
+    private static boolean canEncode(
+            ChannelHandlerContext context, String protocolName, Packet<?> packet, byte[] originalPacketBytes
+    ) {
+        return RecipeSyncRuntimeConfig.isEnabled()
+                && context != null
+                && "PLAY".equalsIgnoreCase(protocolName)
+                && RecipeSyncNegotiationGate.isRecipePacket(packet)
+                && originalPacketBytes != null
+                && originalPacketBytes.length > 0;
+    }
+
+    private static EncodeResult encodeRecipe(
+            ChannelHandlerContext context, Packet<?> packet, byte[] originalPacketBytes,
+            String semanticHash, RecipeSyncStructuralView structuralView
+    ) {
+        if (!RecipeSyncDeltaCodec.isHash(semanticHash)) {
             return EncodeResult.bypass();
         }
         String scopeHash = ChunkPersistentServerScope.currentScopeHash();
