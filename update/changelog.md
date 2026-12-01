@@ -1,3 +1,11 @@
+#### v5.10.33.161-release
+
+1. Preserve network analysis reports when a slow connection leaves a throughput phase incomplete.
+2. Fix long client commands on Fabric 26.1.2, 26.2, and 26.3.
+3. Fix BO peer verification through Velocity on Fabric 26.1.2, 26.2, and 26.3.
+4. Guard streaming compression reset against a connection closing during recovery.
+5. Show where to upload a saved report manually when automatic upload fails.
+
 #### v5.10.33.160-release
 
 1. Support transport packets up to 64 MiB and warn about packets over 8 MiB with source information when available.
