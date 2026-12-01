@@ -210,6 +210,7 @@ def neoforgeExcludedCommonJava = [
 sourceSets {
     main {
         java.srcDir rootProject.file('common/src/main/java')
+        java.srcDir rootProject.file('project/26-common/src/main/java')
         java.srcDir rootProject.file('project/neoforge/26-common/src/main/java')
         java.srcDir project.file('src/main/java')
         resources.srcDir rootProject.file('common/src/main/resources')
@@ -227,6 +228,7 @@ sourceSets {
 tasks.named('compileJava', JavaCompile).configure {
     setSource(files(
             project.fileTree('src/main/java'),
+            rootProject.fileTree('project/26-common/src/main/java'),
             rootProject.fileTree('project/neoforge/26-common/src/main/java') {
                 exclude 'com/PinkCats/bandwidthoptimizer/integration/minecraft/SignTextCompat.java'
             },

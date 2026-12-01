@@ -119,6 +119,7 @@ def fabricExcludedCommonJava = [
 sourceSets {
     main {
         java.srcDir '../../../common/src/main/java'
+        java.srcDir '../../26-common/src/main/java'
         java.srcDir '../26-common/src/main/java'
         java.srcDir '../26.3/src/main/java'
         resources.srcDir '../../../common/src/main/resources'
@@ -134,6 +135,7 @@ sourceSets {
 
 tasks.named('compileJava', JavaCompile).configure {
     setSource(files(
+            project.fileTree('../../26-common/src/main/java'),
             project.fileTree('../26-common/src/main/java') {
                 exclude 'com/PinkCats/bandwidthoptimizer/integration/minecraft/SignTextCompat.java'
             },

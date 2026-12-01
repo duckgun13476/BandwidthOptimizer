@@ -133,6 +133,9 @@ sourceSets {
     main {
         java.srcDir rootProject.file('common/src/main/java')
         java.srcDir project.file('src/main/java')
+        // Forge 1.20.1 recognizes Create payloads in its local implementation.
+        def commonCreateCompat = rootProject.file('common/src/main/java/com/PinkCats/bandwidthoptimizer/integration/create/CreateMainPayloadCompat.java')
+        java.exclude { entry -> entry.file == commonCreateCompat }
         resources.srcDir rootProject.file('common/src/main/resources')
         resources.srcDir project.file('src/main/resources')
         resources.srcDir rootProject.file('src/generated/resources')

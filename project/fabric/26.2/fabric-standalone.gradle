@@ -112,6 +112,7 @@ def fabricExcludedCommonJava = [
 sourceSets {
     main {
         java.srcDir '../../../common/src/main/java'
+        java.srcDir '../../26-common/src/main/java'
         java.srcDir '../26-common/src/main/java'
         java.srcDir '../26.2/src/main/java'
         resources.srcDir '../../../common/src/main/resources'
@@ -127,6 +128,7 @@ sourceSets {
 
 tasks.named('compileJava', JavaCompile).configure {
     setSource(files(
+            project.fileTree('../../26-common/src/main/java'),
             project.fileTree('../26-common/src/main/java'),
             project.fileTree('../26.2/src/main/java'),
             project.fileTree('../../../common/src/main/java') {
