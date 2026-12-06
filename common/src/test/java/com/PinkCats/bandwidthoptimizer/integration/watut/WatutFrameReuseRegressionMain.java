@@ -55,6 +55,7 @@ public final class WatutFrameReuseRegressionMain {
         check(sink.images.size() == 2 && Arrays.equals(pixels, inflate(join(sink.images.get(source)))), "self image restored");
         check(Arrays.equals(pixels, inflate(join(sink.images.get(first)))), "viewer image restored");
         sink.images.clear();
+        store.flush(source, sink); // An unchanged GUI heartbeat forwards state between complete images.
         send(store, source, scope, header, packets, List.of(source, first, newcomer), 2, sink);
         check(sink.images.size() == 1 && sink.images.containsKey(newcomer), "only newcomer gets complete image");
         check(sink.saved == compressed.length * 2L, "payload saving stage");

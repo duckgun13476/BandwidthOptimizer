@@ -23,6 +23,10 @@ public final class WatutServerFrameCompat {
     private static final String SIZE = "screenCompressedPixelDataSize";
     private static final String WIDTH = "screenWidth", HEIGHT = "screenHeight";
     private static final Set<String> IMAGE_KEYS = Set.of(PIXELS, COUNT, INDEX, SIZE, WIDTH, HEIGHT);
+    private static final String GUI = "playerGuiStatus";
+    private static final String PRIVATE_GUI = "dontSendDetailedGUIInfo";
+    private static final String PRIVATE_ITEMS = "dontSendDetailedItemInfo";
+    private static final Set<String> GUI_KEYS = Set.of(GUI, PRIVATE_GUI, PRIVATE_ITEMS);
     private static final Map<Object, WatutFrameStore<CompoundTag>> STORES = new WeakHashMap<>();
     private static final ThreadLocal<Boolean> REPLAYING = ThreadLocal.withInitial(() -> false);
     private static Api api;
@@ -40,7 +44,8 @@ public final class WatutServerFrameCompat {
         if (!pureImage(data)) {
             if (data.contains(PIXELS, Tag.TAG_BYTE_ARRAY)) WatutTrafficStats.nativeImage();
             // A state transition is an ordering barrier: emit buffered original fragments first.
-            if (data.contains("playerGuiStatus") || data.contains(PIXELS)) store.remove(source, delivery);
+            if (data.contains(PIXELS) || (data.contains(GUI)
+                    && !isGuiHeartbeat(data, statusCache(manager, player)))) store.remove(source, delivery);
             else store.flush(source, delivery);
             return false;
         }
@@ -56,7 +61,7 @@ public final class WatutServerFrameCompat {
 
     public static void afterReceive(Object manager, Player player) {
         if (!available(manager)) return;
-        CompoundTag cache = (CompoundTag) invoke(api.cache, invoke(api.status, manager, player));
+        CompoundTag cache = statusCache(manager, player);
         // State snapshots cannot represent a multi-fragment screenshot.
         for (String key : IMAGE_KEYS) cache.remove(key);
     }
@@ -81,6 +86,21 @@ public final class WatutServerFrameCompat {
     }
 
     public static void clear() { STORES.clear(); ServerWatutClientStats.clear(); }
+
+    private static CompoundTag statusCache(Object manager, Player player) {
+        return (CompoundTag) invoke(api.cache, invoke(api.status, manager, player));
+    }
+
+    // WATUT merges this message into its status cache after our HEAD hook.
+    static boolean isGuiHeartbeat(CompoundTag data, CompoundTag previous) {
+        if (!data.getAllKeys().equals(GUI_KEYS) || !data.contains(GUI, Tag.TAG_INT)
+                || data.getInt(GUI) <= 1 || !data.contains(PRIVATE_GUI, Tag.TAG_BYTE)
+                || data.getBoolean(PRIVATE_GUI) || !data.contains(PRIVATE_ITEMS, Tag.TAG_BYTE)) return false;
+        for (String key : GUI_KEYS) {
+            if (!data.get(key).equals(previous.get(key))) return false;
+        }
+        return true;
+    }
 
     private static boolean pureImage(CompoundTag data) {
         if (!data.getAllKeys().equals(IMAGE_KEYS) || !data.contains(PIXELS, Tag.TAG_BYTE_ARRAY)) return false;
