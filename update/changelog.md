@@ -1,3 +1,13 @@
+#### v5.10.35.170-release
+
+1. Add BandwidthOptimizer support for NeoForge 26.3.
+2. Honor the persistent recipe delta setting on Fabric 26. Identify recipe sync packets across runtime mappings, skip hashing ineligible packets, and reuse the raw payload digest.
+3. Limit default decoder diagnostics to a 2 KiB payload prefix while retaining the full packet length. Explicit packet capture still uses its configured limit.
+4. Fix legacy Voxy mixin warnings with Sodium by registering the mixins only when the legacy Voxy renderer is available.
+5. Preserve WATUT screenshot reuse across unchanged GUI heartbeats on Forge 1.20.1 and NeoForge 1.21.1.
+6. Reduce duplicate Extra Delight vat and chiller updates on NeoForge 1.21.1.
+7. Share compatibility adapters and Minecraft 26 transport code across supported targets, and retry explicit HTTP 401 responses in the publishing tools.
+
 #### v5.10.33.161-release
 
 1. Preserve network analysis reports when a slow connection leaves a throughput phase incomplete.
