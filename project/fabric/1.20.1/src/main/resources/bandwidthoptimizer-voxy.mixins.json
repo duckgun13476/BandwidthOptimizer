@@ -4,12 +4,7 @@
   "package": "com.PinkCats.bandwidthoptimizer.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "bandwidthoptimizer.refmap.json",
-  "client": [
-    "voxy.VoxyChunkBuildOutputMixin",
-    "voxy.VoxyChunkBoundRendererMixin",
-    "voxy.VoxyChunkPacketHandoffMixin",
-    "voxy.VoxyRenderSectionMixin"
-  ],
+  "plugin": "com.PinkCats.bandwidthoptimizer.integration.voxy.VoxyMixinConfigPlugin",
   "injectors": {
     "defaultRequire": 0
   }

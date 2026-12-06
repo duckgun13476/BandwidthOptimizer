@@ -3,12 +3,7 @@
   "minVersion": "0.8",
   "package": "com.PinkCats.bandwidthoptimizer.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": [
-    "voxy.VoxyChunkBuildOutputMixin",
-    "voxy.VoxyChunkBoundRendererMixin",
-    "voxy.VoxyChunkPacketHandoffMixin",
-    "voxy.VoxyRenderSectionMixin"
-  ],
+  "plugin": "com.PinkCats.bandwidthoptimizer.integration.voxy.VoxyMixinConfigPlugin",
   "injectors": {
     "defaultRequire": 0
   }

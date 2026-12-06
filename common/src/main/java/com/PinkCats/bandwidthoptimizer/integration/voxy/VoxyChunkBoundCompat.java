@@ -226,6 +226,9 @@ public final class VoxyChunkBoundCompat {
     }
 
     private static boolean isCompatEnabled() {
+        if (!isVoxyPresent()) {
+            return false;
+        }
         if (!hasVoxyNativeMaskFix()) {
             return true;
         }
@@ -244,9 +247,6 @@ public final class VoxyChunkBoundCompat {
 
     // Avoid managing chunk bounds when Voxy already ships the native fix.
     private static boolean hasVoxyNativeMaskFix() {
-        if (!isVoxyPresent()) {
-            return true;
-        }
         Boolean cached = upstreamFixPresent;
         if (cached != null) {
             return cached;
