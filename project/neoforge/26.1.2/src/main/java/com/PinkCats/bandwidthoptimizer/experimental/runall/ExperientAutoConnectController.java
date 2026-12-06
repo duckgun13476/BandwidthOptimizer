@@ -21,11 +21,15 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.util.HashSet;
+import java.util.Set;
 
 @EventBusSubscriber(modid = Bandwidthoptimizer.MODID, value = Dist.CLIENT)
 public final class ExperientAutoConnectController {
     private static final int SERVER_READY_RETRY_TICKS = 20;
     private static final int SERVER_READY_CONNECT_TIMEOUT_MILLIS = 500;
+
+    private static final Set<String> WARNED_INVALID_PROPERTIES = new HashSet<>();
 
     private static boolean waitingForServerLogged;
     private static boolean connectedOnce;
@@ -71,7 +75,7 @@ public final class ExperientAutoConnectController {
             return;
         }
 
-        if (connectedOnce) {
+        if (connectedOnce || phase == AutoConnectPhase.GAVE_UP) {
             return;
         }
 
@@ -98,14 +102,12 @@ public final class ExperientAutoConnectController {
 
         int maxAttempts = readMaxAttempts();
         if (startedAttemptCount >= maxAttempts) {
-            if (phase != AutoConnectPhase.GAVE_UP) {
-                phase = AutoConnectPhase.GAVE_UP;
-                Bandwidthoptimizer.LOGGER.warn(
-                        "[ExperientAutoConnect] Reached max attempts {} for {}, stop retrying.",
-                        maxAttempts,
-                        autoConnectAddress
-                );
-            }
+            phase = AutoConnectPhase.GAVE_UP;
+            Bandwidthoptimizer.LOGGER.warn(
+                    "[ExperientAutoConnect] Reached max attempts {} for {}, stop retrying.",
+                    maxAttempts,
+                    autoConnectAddress
+            );
             return;
         }
 
@@ -387,12 +389,14 @@ public final class ExperientAutoConnectController {
         try {
             return Math.max(Integer.parseInt(value.trim()), 0);
         } catch (NumberFormatException exception) {
-            Bandwidthoptimizer.LOGGER.warn(
-                    "[ExperientAutoConnect] Invalid {} '{}', fallback to {}",
-                    label,
-                    value,
-                    fallbackValue
-            );
+            if (WARNED_INVALID_PROPERTIES.add(propertyName)) {
+                Bandwidthoptimizer.LOGGER.warn(
+                        "[ExperientAutoConnect] Invalid {} '{}', fallback to {}",
+                        label,
+                        value,
+                        fallbackValue
+                );
+            }
             return fallbackValue;
         }
     }
