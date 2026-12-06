@@ -375,30 +375,52 @@ ext.boUrlEncode = { String value ->
     return URLEncoder.encode(value, 'UTF-8')
 }
 
+// Only an explicit 401 is retried by this wrapper. Do not replay an unknown result.
+ext.boRetryUnauthorized = { Closure request ->
+    for (int attempt = 1; ; attempt++) {
+        try {
+            return request.call()
+        } catch (java.net.HttpRetryException failure) {
+            if (failure.responseCode() != 401) throw failure
+            if (attempt == 3) {
+                throw new GradleException(failure.message, failure)
+            }
+        }
+        Thread.sleep(1000L * attempt)
+    }
+}
+
 ext.boHttpGetJson = { String url, Map<String, String> headers = [:], boolean notFoundAsNull = false ->
-    HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection()
-    connection.setRequestMethod('GET')
-    connection.setConnectTimeout(boPublishHttpTimeoutMillis())
-    connection.setReadTimeout(boPublishHttpTimeoutMillis())
-    connection.setRequestProperty('Accept', 'application/json')
-    connection.setRequestProperty('User-Agent', boPublishUserAgent())
-    headers.each { String key, String value ->
-        if (value != null && !value.trim().isEmpty()) {
-            connection.setRequestProperty(key, value)
+    boRetryUnauthorized {
+        HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection()
+        try {
+            connection.setRequestMethod('GET')
+            connection.setConnectTimeout(boPublishHttpTimeoutMillis())
+            connection.setReadTimeout(boPublishHttpTimeoutMillis())
+            connection.setRequestProperty('Accept', 'application/json')
+            connection.setRequestProperty('User-Agent', boPublishUserAgent())
+            headers.each { String key, String value ->
+                if (value != null && !value.trim().isEmpty()) {
+                    connection.setRequestProperty(key, value)
+                }
+            }
+
+            int responseCode = connection.getResponseCode()
+            InputStream stream = responseCode >= 400 ? connection.getErrorStream() : connection.getInputStream()
+            String body = stream == null ? '' : stream.withCloseable { it.getText('UTF-8') }
+            if (responseCode == 404 && notFoundAsNull) {
+                return null
+            }
+            if (responseCode < 200 || responseCode >= 300) {
+                String bodySummary = body == null ? '' : body.replaceAll(/\s+/, ' ').take(240)
+                if (responseCode == 401) throw new java.net.HttpRetryException("Publishing request for ${project.path} returned HTTP 401", 401)
+                throw new GradleException("Publishing remote check failed for ${project.path}: GET ${url} returned HTTP ${responseCode}${bodySummary.isEmpty() ? '' : " (${bodySummary})"}")
+            }
+            return body.trim().isEmpty() ? null : new JsonSlurper().parseText(body)
+        } finally {
+            connection.disconnect()
         }
     }
-
-    int responseCode = connection.getResponseCode()
-    InputStream stream = responseCode >= 400 ? connection.getErrorStream() : connection.getInputStream()
-    String body = stream == null ? '' : stream.getText('UTF-8')
-    if (responseCode == 404 && notFoundAsNull) {
-        return null
-    }
-    if (responseCode < 200 || responseCode >= 300) {
-        String bodySummary = body == null ? '' : body.replaceAll(/\s+/, ' ').take(240)
-        throw new GradleException("Publishing remote check failed for ${project.path}: GET ${url} returned HTTP ${responseCode}${bodySummary.isEmpty() ? '' : " (${bodySummary})"}")
-    }
-    return body.trim().isEmpty() ? null : new JsonSlurper().parseText(body)
 }
 
 ext.boCheckCurseForgePublished = {
@@ -610,38 +632,45 @@ ext.boWriteMultipartFilePart = { OutputStream output, String boundary, String na
 }
 
 ext.boUploadCurseForgeFile = {
-    String token = boReadCurseForgeUploadApiToken()
-    if (token == null || token.trim().isEmpty()) {
-        throw new GradleException("Missing CF_TOKEN for CurseForge upload in ${project.path}")
-    }
+    boRetryUnauthorized {
+        String token = boReadCurseForgeUploadApiToken()
+        if (token == null || token.trim().isEmpty()) {
+            throw new GradleException("Missing CF_TOKEN for CurseForge upload in ${project.path}")
+        }
 
-    File artifactFile = boVerifyPublishArtifactFile()
-    String endpoint = boReadCurseForgeUploadEndpoint()
-    String uploadUrl = "${endpoint}/api/projects/${boUrlEncode(curseforge_id.toString())}/upload-file"
-    String boundary = "bo-cf-${System.currentTimeMillis()}-${Math.abs(new Random().nextInt())}"
-    HttpURLConnection connection = (HttpURLConnection) URI.create(uploadUrl).toURL().openConnection()
-    connection.setRequestMethod('POST')
-    connection.setConnectTimeout(boPublishHttpTimeoutMillis())
-    connection.setReadTimeout(Math.max(boPublishHttpTimeoutMillis(), 180000))
-    connection.setDoOutput(true)
-    connection.setRequestProperty('X-Api-Token', token.trim())
-    connection.setRequestProperty('User-Agent', boPublishUserAgent())
-    connection.setRequestProperty('Content-Type', "multipart/form-data; boundary=${boundary}")
+        File artifactFile = boVerifyPublishArtifactFile()
+        String endpoint = boReadCurseForgeUploadEndpoint()
+        String uploadUrl = "${endpoint}/api/projects/${boUrlEncode(curseforge_id.toString())}/upload-file"
+        String boundary = "bo-cf-${System.currentTimeMillis()}-${Math.abs(new Random().nextInt())}"
+        HttpURLConnection connection = (HttpURLConnection) URI.create(uploadUrl).toURL().openConnection()
+        try {
+            connection.setRequestMethod('POST')
+            connection.setConnectTimeout(boPublishHttpTimeoutMillis())
+            connection.setReadTimeout(Math.max(boPublishHttpTimeoutMillis(), 180000))
+            connection.setDoOutput(true)
+            connection.setRequestProperty('X-Api-Token', token.trim())
+            connection.setRequestProperty('User-Agent', boPublishUserAgent())
+            connection.setRequestProperty('Content-Type', "multipart/form-data; boundary=${boundary}")
 
-    connection.outputStream.withCloseable { OutputStream output ->
-        boWriteMultipartTextPart(output, boundary, 'metadata', JsonOutput.toJson(boReadCurseForgeUploadMetadata()), 'application/json; charset=UTF-8')
-        boWriteMultipartFilePart(output, boundary, 'file', artifactFile)
-        output.write("--${boundary}--\r\n".getBytes('UTF-8'))
-    }
+            connection.outputStream.withCloseable { OutputStream output ->
+                boWriteMultipartTextPart(output, boundary, 'metadata', JsonOutput.toJson(boReadCurseForgeUploadMetadata()), 'application/json; charset=UTF-8')
+                boWriteMultipartFilePart(output, boundary, 'file', artifactFile)
+                output.write("--${boundary}--\r\n".getBytes('UTF-8'))
+            }
 
-    int responseCode = connection.getResponseCode()
-    InputStream stream = responseCode >= 400 ? connection.getErrorStream() : connection.getInputStream()
-    String body = stream == null ? '' : stream.getText('UTF-8')
-    if (responseCode < 200 || responseCode >= 300) {
-        String bodySummary = body == null ? '' : body.replaceAll(/\s+/, ' ').take(500)
-        throw new GradleException("CurseForge upload failed for ${project.path}: POST ${uploadUrl} returned HTTP ${responseCode}${bodySummary.isEmpty() ? '' : " (${bodySummary})"}")
+            int responseCode = connection.getResponseCode()
+            InputStream stream = responseCode >= 400 ? connection.getErrorStream() : connection.getInputStream()
+            String body = stream == null ? '' : stream.withCloseable { it.getText('UTF-8') }
+            if (responseCode < 200 || responseCode >= 300) {
+                String bodySummary = body == null ? '' : body.replaceAll(/\s+/, ' ').take(500)
+                if (responseCode == 401) throw new java.net.HttpRetryException("Publishing request for ${project.path} returned HTTP 401", 401)
+                throw new GradleException("CurseForge upload failed for ${project.path}: POST ${uploadUrl} returned HTTP ${responseCode}${bodySummary.isEmpty() ? '' : " (${bodySummary})"}")
+            }
+            return body.trim().isEmpty() ? [:] : new JsonSlurper().parseText(body)
+        } finally {
+            connection.disconnect()
+        }
     }
-    return body.trim().isEmpty() ? [:] : new JsonSlurper().parseText(body)
 }
 
 tasks.register('PublishInfo') {
