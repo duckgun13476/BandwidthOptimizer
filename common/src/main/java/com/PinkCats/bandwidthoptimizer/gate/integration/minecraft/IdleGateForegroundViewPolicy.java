@@ -1,5 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.gate.integration.minecraft;
 
+import com.PinkCats.bandwidthoptimizer.integration.sable.SablePlotBounds;
 import com.PinkCats.bandwidthoptimizer.mixin.minecraft.ClientboundSectionBlocksUpdatePacketAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -19,7 +20,8 @@ public final class IdleGateForegroundViewPolicy {
         if (player == null || pos == null) {
             return false;
         }
-        return !isImmediatelyVisible(capture(player), pos);
+        return !isImmediatelyVisible(capture(player), pos)
+                && !SablePlotBounds.mustSend(player, pos.getX() >> 4, pos.getZ() >> 4);
     }
 
     public static boolean shouldDefer(ServerPlayer player, ClientboundSectionBlocksUpdatePacket packet) {
@@ -31,6 +33,9 @@ public final class IdleGateForegroundViewPolicy {
         SectionPos sectionPos = accessor.bandwidthoptimizer$getSectionPos();
         short[] positions = accessor.bandwidthoptimizer$getPositions();
         if (sectionPos == null || positions == null || positions.length == 0) {
+            return false;
+        }
+        if (SablePlotBounds.mustSend(player, sectionPos.x(), sectionPos.z())) {
             return false;
         }
         ViewState view = capture(player);
