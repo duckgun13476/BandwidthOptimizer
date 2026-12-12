@@ -21,15 +21,12 @@ import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.HashMap;
 import java.util.List;
@@ -52,7 +49,6 @@ import java.util.stream.Stream;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
-import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
 public final class ChunkPersistentClientCache {
@@ -124,7 +120,6 @@ public final class ChunkPersistentClientCache {
     private static final long ADVERTISED_READY_TTL_NANOS = TimeUnit.SECONDS.toNanos(30L);
     private static final String ZIP_FILE_NAME = "client-persistent-chunk-cache.zip";
     private static final String INDEX_ENTRY_NAME = "index.properties";
-    private static final String BLOBS_ENTRY_DIRECTORY = "blobs/";
     private static final String LEGACY_DIRECTORY_NAME = "client-persistent-chunk-cache";
     private static final String V2_DIRECTORY_NAME = "client-persistent-chunk-cache-v2";
     private static final String MIGRATION_PENDING_FILE_NAME = "legacy-zip-migration.pending";
@@ -165,7 +160,6 @@ public final class ChunkPersistentClientCache {
     private static long manifestRefreshInFlightGeneration;
     private static long manifestRefreshSentGeneration;
     private static long manifestRefreshLastDirtyMillis;
-
 
     // Chunk local client side
     private ChunkPersistentClientCache() {}
@@ -278,7 +272,6 @@ public final class ChunkPersistentClientCache {
         }
         queueAsyncFlush(reason);
     }
-
 
     public static void storeFullSnapshot(ChunkHotspotFrame frame, byte[] restoredPacketBytes) {
         LoadedHotPathSnapshot snapshot = loadedHotPathSnapshot;
@@ -621,7 +614,7 @@ public final class ChunkPersistentClientCache {
                 ZipCacheSnapshot cacheSnapshot = cachedZipCacheSnapshot();
                 applyIndexEntry(cacheSnapshot.index(), keyPrefix, mutation);
                 for (String storageHash : storageHashes(mutation, keyPrefix)) {
-                    cacheSnapshot.verifiedBlobEntries().add(blobEntryName(storageHash));
+                    cacheSnapshot.verifiedBlobEntries().add(ChunkCacheZip.blobEntryName(storageHash));
                 }
                 Set<String> evictedHashes = putReadyBlobLocked(fingerprint.hashHex(), restoredPacketBytes);
                 markDirty(restoredPacketBytes.length);
@@ -797,7 +790,6 @@ public final class ChunkPersistentClientCache {
         );
         return packetBytes.clone();
     }
-
 
     public static byte[] findPacketBytes(ChunkHotspotFrame frame) {
         return findLoadedPacketBytes(frame);
@@ -1369,7 +1361,6 @@ public final class ChunkPersistentClientCache {
         });
     }
 
-
     private static boolean isStorableFullSnapshot(ChunkHotspotFrame frame) {
         return frame != null
                 && frame.hotspotKind() == ChunkHotspotKind.FULL_CHUNK
@@ -1410,7 +1401,7 @@ public final class ChunkPersistentClientCache {
                     }
                     String hash = fileName.substring(0, fileName.length() - ".bin".length());
                     if (isSafeHash(hash)) {
-                        legacyBlobs.put(blobEntryName(hash), Files.readAllBytes(blobPath));
+                        legacyBlobs.put(ChunkCacheZip.blobEntryName(hash), Files.readAllBytes(blobPath));
                     }
                 }
             }
@@ -1649,7 +1640,7 @@ public final class ChunkPersistentClientCache {
         LinkedHashMap<String, byte[]> ready = preloadReadyBlobs(store, index);
         Set<String> verifiedEntries = new HashSet<>();
         for (String hash : availableHashes) {
-            verifiedEntries.add(blobEntryName(hash));
+            verifiedEntries.add(ChunkCacheZip.blobEntryName(hash));
         }
         return new CachePreloadResult(
                 new ZipCacheSnapshot(index, new HashMap<>(), verifiedEntries, cacheRoot()),
@@ -1750,7 +1741,7 @@ public final class ChunkPersistentClientCache {
             String coordinateKey = key.substring(0, key.length() - ".hash".length());
             String hash = legacy.index().getProperty(key, "");
             try {
-                byte[] packetBytes = readZipBlobEntryBytes(legacy.sourcePath(), blobEntryName(hash));
+                byte[] packetBytes = ChunkCacheZip.readBlobEntryBytes(legacy.sourcePath(), ChunkCacheZip.blobEntryName(hash));
                 if (packetBytes == null || !matchesHash(packetBytes, hash)) {
                     staleCoordinateKeys.add(coordinateKey);
                     continue;
@@ -1861,7 +1852,7 @@ public final class ChunkPersistentClientCache {
     private static boolean storageAvailable(Properties index, String keyPrefix, Set<String> blobEntries) {
         Set<String> storageHashes = storageHashes(index, keyPrefix);
         return !storageHashes.isEmpty()
-                && storageHashes.stream().allMatch(hash -> blobEntries.contains(blobEntryName(hash)));
+                && storageHashes.stream().allMatch(hash -> blobEntries.contains(ChunkCacheZip.blobEntryName(hash)));
     }
 
     private static void markDirty(int encodedBytes) {
@@ -1975,7 +1966,7 @@ public final class ChunkPersistentClientCache {
                 cachedSnapshot.index().clear();
                 cachedSnapshot.index().putAll(workingIndex);
                 cachedSnapshot.verifiedBlobEntries().removeIf(
-                        blobEntry -> !retention.referencedHashes().contains(hashFromBlobEntry(blobEntry))
+                        blobEntry -> !retention.referencedHashes().contains(ChunkCacheZip.hashFromBlobEntry(blobEntry))
                 );
                 Set<String> retainedPayloadHashes = referencedPayloadHashes(workingIndex);
                 READY_BLOBS.keySet().removeIf(hash -> !retainedPayloadHashes.contains(hash));
@@ -2053,15 +2044,6 @@ public final class ChunkPersistentClientCache {
                 : keyPrefix;
     }
 
-    private static String hashFromBlobEntry(String blobEntry) {
-        if (blobEntry == null
-                || !blobEntry.startsWith(BLOBS_ENTRY_DIRECTORY)
-                || !blobEntry.endsWith(".bin")) {
-            return "";
-        }
-        return blobEntry.substring(BLOBS_ENTRY_DIRECTORY.length(), blobEntry.length() - ".bin".length());
-    }
-
     private static boolean shouldSkipBlockingFlush(String reason) {
         String safeReason = safeText(reason, "");
         return "jvm_shutdown".equals(safeReason)
@@ -2109,11 +2091,11 @@ public final class ChunkPersistentClientCache {
 
                 String entryName = zipEntry.getName();
                 if (INDEX_ENTRY_NAME.equals(entryName)) {
-                    byte[] entryBytes = readAllBytes(zipInputStream);
+                    byte[] entryBytes = ChunkCacheZip.readEntryBytes(zipInputStream);
                     try (ByteArrayInputStream inputStream = new ByteArrayInputStream(entryBytes)) {
                         index.load(inputStream);
                     }
-                } else if (entryName.startsWith(BLOBS_ENTRY_DIRECTORY) && entryName.endsWith(".bin")) {
+                } else if (entryName.startsWith(ChunkCacheZip.BLOBS_ENTRY_DIRECTORY) && entryName.endsWith(".bin")) {
                     blobEntries.add(entryName);
                 }
             }
@@ -2134,7 +2116,7 @@ public final class ChunkPersistentClientCache {
 
             String coordinateKey = key.substring(0, key.length() - ".hash".length());
             String hash = cacheSnapshot.index().getProperty(key, "");
-            String blobEntryName = isSafeHash(hash) ? blobEntryName(hash) : "";
+            String blobEntryName = isSafeHash(hash) ? ChunkCacheZip.blobEntryName(hash) : "";
             byte[] packetBytes = blobEntryName.isBlank() ? null : cacheSnapshot.blobs().get(blobEntryName);
             if (packetBytes != null && packetBytes.length > 0 && matchesHash(packetBytes, hash)) {
                 cacheSnapshot.verifiedBlobEntries().add(blobEntryName);
@@ -2157,7 +2139,7 @@ public final class ChunkPersistentClientCache {
         Path sourcePath = cacheSnapshot.sourcePath() != null && Files.isRegularFile(cacheSnapshot.sourcePath())
                 ? cacheSnapshot.sourcePath()
                 : null;
-        Set<String> sourceBlobEntries = sourcePath == null ? Set.of() : readZipBlobEntryNames(sourcePath);
+        Set<String> sourceBlobEntries = sourcePath == null ? Set.of() : ChunkCacheZip.readBlobEntryNames(sourcePath);
         Set<String> referencedBlobEntries = referencedBlobEntries(cacheSnapshot.index());
         ArrayList<String> staleCoordinateKeys = new ArrayList<>();
         for (String key : cacheSnapshot.index().stringPropertyNames()) {
@@ -2166,7 +2148,7 @@ public final class ChunkPersistentClientCache {
             }
             String coordinateKey = key.substring(0, key.length() - ".hash".length());
             String hash = cacheSnapshot.index().getProperty(key, "");
-            String blobEntryName = isSafeHash(hash) ? blobEntryName(hash) : "";
+            String blobEntryName = isSafeHash(hash) ? ChunkCacheZip.blobEntryName(hash) : "";
             if (blobEntryName.isBlank()
                     || (!cacheSnapshot.blobs().containsKey(blobEntryName) && !sourceBlobEntries.contains(blobEntryName))) {
                 staleCoordinateKeys.add(coordinateKey);
@@ -2181,16 +2163,16 @@ public final class ChunkPersistentClientCache {
         Set<String> writtenBlobEntries = new HashSet<>();
         try (ZipOutputStream zipOutputStream = new ZipOutputStream(Files.newOutputStream(tempPath))) {
             zipOutputStream.setLevel(zipCompressionLevel());
-            writeZipEntry(zipOutputStream, INDEX_ENTRY_NAME, encodeIndex(cacheSnapshot.index()));
+            ChunkCacheZip.writeEntry(zipOutputStream, INDEX_ENTRY_NAME, ChunkCacheZip.encodeIndex(cacheSnapshot.index()));
             ArrayList<String> blobEntryNames = new ArrayList<>(referencedBlobEntries);
             blobEntryNames.sort(String::compareTo);
             for (String blobEntryName : blobEntryNames) {
                 byte[] blobBytes = cacheSnapshot.blobs().get(blobEntryName);
                 if ((blobBytes == null || blobBytes.length == 0) && sourcePath != null) {
-                    blobBytes = readZipBlobEntryBytes(sourcePath, blobEntryName);
+                    blobBytes = ChunkCacheZip.readBlobEntryBytes(sourcePath, blobEntryName);
                 }
                 if (blobBytes != null && blobBytes.length > 0) {
-                    writeZipEntry(zipOutputStream, blobEntryName, blobBytes);
+                    ChunkCacheZip.writeEntry(zipOutputStream, blobEntryName, blobBytes);
                     writtenBlobEntries.add(blobEntryName);
                 }
             }
@@ -2610,7 +2592,7 @@ public final class ChunkPersistentClientCache {
                 if (!targetHash.equals(legacyHash)) {
                     continue;
                 }
-                byte[] legacyBytes = readZipBlobEntryBytes(legacy.sourcePath(), blobEntryName(legacyHash));
+                byte[] legacyBytes = ChunkCacheZip.readBlobEntryBytes(legacy.sourcePath(), ChunkCacheZip.blobEntryName(legacyHash));
                 if (legacyBytes == null || !matchesHash(legacyBytes, legacyHash)) {
                     continue;
                 }
@@ -2807,66 +2789,14 @@ public final class ChunkPersistentClientCache {
         }
     }
 
-    private static void writeZipEntry(ZipOutputStream zipOutputStream, String entryName, byte[] entryBytes) throws IOException {
-        ZipEntry zipEntry = new ZipEntry(entryName);
-        zipOutputStream.putNextEntry(zipEntry);
-        zipOutputStream.write(entryBytes);
-        zipOutputStream.closeEntry();
-    }
-
-    private static byte[] encodeIndex(Properties properties) throws IOException {
-        try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
-            properties.store(outputStream, "BandwidthOptimizer persistent client chunk cache");
-            return outputStream.toByteArray();
-        }
-    }
-
-    private static Set<String> readZipBlobEntryNames(Path sourcePath) throws IOException {
-        if (sourcePath == null || !Files.isRegularFile(sourcePath)) {
-            return Set.of();
-        }
-        Set<String> blobEntries = new HashSet<>();
-        try (ZipFile zipFile = new ZipFile(sourcePath.toFile())) {
-            Enumeration<? extends ZipEntry> zipEntries = zipFile.entries();
-            while (zipEntries.hasMoreElements()) {
-                ZipEntry zipEntry = zipEntries.nextElement();
-                String entryName = zipEntry.getName();
-                if (!zipEntry.isDirectory()
-                        && entryName.startsWith(BLOBS_ENTRY_DIRECTORY)
-                        && entryName.endsWith(".bin")) {
-                    blobEntries.add(entryName);
-                }
-            }
-        }
-        return blobEntries;
-    }
-
-    private static byte[] readZipBlobEntryBytes(Path sourcePath, String blobEntryName) throws IOException {
-        if (sourcePath == null
-                || blobEntryName == null
-                || blobEntryName.isBlank()
-                || !Files.isRegularFile(sourcePath)) {
-            return null;
-        }
-        try (ZipFile zipFile = new ZipFile(sourcePath.toFile())) {
-            ZipEntry zipEntry = zipFile.getEntry(blobEntryName);
-            if (zipEntry == null || zipEntry.isDirectory()) {
-                return null;
-            }
-            try (InputStream inputStream = zipFile.getInputStream(zipEntry)) {
-                return inputStream.readAllBytes();
-            }
-        }
-    }
-
     private static byte[] readVerifiedBlobBytesLocked(ZipCacheSnapshot cacheSnapshot, String hash) throws IOException {
         if (cacheSnapshot == null || !isSafeHash(hash)) {
             return null;
         }
-        String blobEntryName = blobEntryName(hash);
+        String blobEntryName = ChunkCacheZip.blobEntryName(hash);
         byte[] packetBytes = cacheSnapshot.blobs().get(blobEntryName);
         if ((packetBytes == null || packetBytes.length == 0) && cacheSnapshot.verifiedBlobEntries().contains(blobEntryName)) {
-            packetBytes = readZipBlobEntryBytes(cacheSnapshot.sourcePath(), blobEntryName);
+            packetBytes = ChunkCacheZip.readBlobEntryBytes(cacheSnapshot.sourcePath(), blobEntryName);
         }
         if (packetBytes == null || packetBytes.length == 0) {
             return null;
@@ -2878,17 +2808,6 @@ public final class ChunkPersistentClientCache {
         }
         cacheSnapshot.verifiedBlobEntries().add(blobEntryName);
         return packetBytes;
-    }
-
-    private static byte[] readAllBytes(ZipInputStream zipInputStream) throws IOException {
-        try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[8192];
-            int readBytes;
-            while ((readBytes = zipInputStream.read(buffer)) >= 0) {
-                outputStream.write(buffer, 0, readBytes);
-            }
-            return outputStream.toByteArray();
-        }
     }
 
     private static void moveReplacing(Path tempPath, Path targetPath) throws IOException {
@@ -2924,10 +2843,6 @@ public final class ChunkPersistentClientCache {
 
     private static Path legacyRootDirectory() {
         return BandwidthOptimizerOutputPaths.outputRoot().resolve(LEGACY_DIRECTORY_NAME);
-    }
-
-    private static String blobEntryName(String hash) {
-        return BLOBS_ENTRY_DIRECTORY + hash.toLowerCase(Locale.ROOT) + ".bin";
     }
 
     private static int pruneUnreferencedBlobs(ZipCacheSnapshot cacheSnapshot) {
@@ -2978,7 +2893,7 @@ public final class ChunkPersistentClientCache {
                 continue;
             }
             for (String storageHash : storageHashes(index, coordinateKey + ".")) {
-                referencedBlobEntries.add(blobEntryName(storageHash));
+                referencedBlobEntries.add(ChunkCacheZip.blobEntryName(storageHash));
             }
         }
         return referencedBlobEntries;

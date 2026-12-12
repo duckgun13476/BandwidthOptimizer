@@ -3,6 +3,7 @@ package com.PinkCats.bandwidthoptimizer.channel.algorithm.mapping;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportPacketCodec;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportSession;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.ChannelTransportLayerRuntimeConfig;
+import com.PinkCats.bandwidthoptimizer.channel.algorithm.ChannelTransportPayloadLimits;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.ExactEncoding;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.batch.KineticBatchLayer;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.header.KineticPacketIdMappingLayer;
@@ -183,7 +184,14 @@ public final class EncodingAllocationRegressionMain {
                 new ChannelTransportLayerRuntimeConfig.RuntimeOverride(true, true, false), () -> {
                     assertPackets(List.of(new byte[0]), layer.decodePacketBatch(layer.encodePacketBatch(List.of(new byte[0]))));
                     if (!layer.decodePacketBatch(layer.encodePacketBatch(List.of())).isEmpty()) throw new AssertionError();
-                    List<byte[]> maximum = List.of(new byte[8 * 1024 * 1024], new byte[8 * 1024 * 1024]);
+                    int singleLimit = ChannelTransportPayloadLimits.MAX_SINGLE_PACKET_BYTES;
+                    int batchLimit = ChannelTransportPayloadLimits.MAX_BATCH_PAYLOAD_BYTES;
+                    if (singleLimit != 64 * 1024 * 1024 || batchLimit != 65 * 1024 * 1024) {
+                        throw new AssertionError("Unexpected single packet or batch limit");
+                    }
+                    List<byte[]> aboveOldLimits = List.of(new byte[8 * 1024 * 1024 + 1], new byte[8 * 1024 * 1024]);
+                    assertPackets(aboveOldLimits, layer.decodePacketBatch(layer.encodePacketBatch(aboveOldLimits)));
+                    List<byte[]> maximum = List.of(new byte[singleLimit], new byte[batchLimit - singleLimit]);
                     assertPackets(maximum, layer.decodePacketBatch(layer.encodePacketBatch(maximum)));
                     mustFail(() -> layer.encodePacketBatch(List.of(maximum.get(0), maximum.get(1), new byte[]{1})));
                 });
@@ -204,10 +212,10 @@ public final class EncodingAllocationRegressionMain {
                     assertPackets(table.subList(0, 4096), layer.decodePacketBatch(layer.encodePacketBatch(table.subList(0, 4096))));
                     mustFail(() -> layer.decodePacketBatch(layer.encodePacketBatch(table)));
                     List<byte[]> expanding = new ArrayList<>(table.subList(128, 256));
-                    expanding.add(new byte[8 * 1024 * 1024]);
+                    expanding.add(new byte[ChannelTransportPayloadLimits.MAX_SINGLE_PACKET_BYTES]);
                     mustFail(() -> layer.encodePacketBatch(expanding));
                 });
-        mustFail(() -> layer.encodePacketBatch(List.of(new byte[8 * 1024 * 1024 + 1])));
+        mustFail(() -> layer.encodePacketBatch(List.of(new byte[ChannelTransportPayloadLimits.MAX_SINGLE_PACKET_BYTES + 1])));
         mustFail(() -> layer.encodePacketBatch(Collections.nCopies(40961, new byte[]{1})));
         mustFail(() -> layer.decodePacketBatch(new byte[]{1, 0, 1, 127}));
     }

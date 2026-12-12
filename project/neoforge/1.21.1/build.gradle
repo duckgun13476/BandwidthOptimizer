@@ -198,6 +198,7 @@ def neoforgeExcludedCommonJava = [
 sourceSets {
     main {
         java.srcDir rootProject.file('common/src/main/java')
+        java.srcDir rootProject.file('project/neoforge/common/src/main/java')
         java.srcDir project.file('src/main/java')
         resources.srcDir rootProject.file('common/src/main/resources')
         resources.srcDir project.file('src/main/resources')
@@ -275,6 +276,7 @@ tasks.register('runCoreMetadataRegression', JavaExec) {
 
 tasks.named('compileJava', JavaCompile).configure {
     setSource(files(
+            rootProject.fileTree('project/neoforge/common/src/main/java'),
             project.fileTree('src/main/java'),
             rootProject.fileTree('common/src/main/java') {
                 exclude neoforgeExcludedCommonJava

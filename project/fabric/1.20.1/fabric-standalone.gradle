@@ -104,6 +104,7 @@ dependencies {
 sourceSets {
     main {
         java.srcDir '../../../common/src/main/java'
+        java.srcDir '../common/src/main/java'
         java.srcDir 'src/main/java'
         resources.srcDir '../../../common/src/main/resources'
         resources.srcDir 'src/main/resources'

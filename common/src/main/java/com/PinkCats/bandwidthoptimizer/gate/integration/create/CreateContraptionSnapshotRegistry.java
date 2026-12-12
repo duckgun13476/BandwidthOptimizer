@@ -260,7 +260,7 @@ public final class CreateContraptionSnapshotRegistry {
             for (EntityEntry entry : this.entries.values()) {
                 combined = combined == null
                         ? entry.bounds
-                        : CreateBlockEntityUpdateGate.union(combined, entry.bounds);
+                        : CreateTargetGeometry.union(combined, entry.bounds);
             }
             this.aggregate = combined == null ? null : new Snapshot(combined);
             this.dirty = false;
@@ -296,11 +296,11 @@ public final class CreateContraptionSnapshotRegistry {
 
     record Snapshot(AABB bounds) {
         Vec3 center() {
-            return CreateBlockEntityUpdateGate.centerOf(this.bounds);
+            return CreateTargetGeometry.centerOf(this.bounds);
         }
 
         Vec3[] points() {
-            return CreateBlockEntityUpdateGate.cornersOf(this.bounds);
+            return CreateTargetGeometry.cornersOf(this.bounds);
         }
     }
 }

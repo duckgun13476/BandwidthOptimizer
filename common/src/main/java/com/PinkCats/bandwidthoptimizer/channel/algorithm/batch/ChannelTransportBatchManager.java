@@ -2,6 +2,7 @@ package com.PinkCats.bandwidthoptimizer.channel.algorithm.batch;
 
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportHooks;
 import com.PinkCats.bandwidthoptimizer.channel.bypass.ChannelTransportBypassRankLogger;
+import com.PinkCats.bandwidthoptimizer.channel.ChannelTrafficAccounting;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportPacketCodec;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportRuntimeGuard;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportSession;
@@ -9,15 +10,12 @@ import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportStateManager;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportStreamingEpochGate;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCaptureHooks;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCapturedFrame;
-import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelTransportTelemetry;
 import com.PinkCats.bandwidthoptimizer.chunk.classify.ChunkInboundObservationService;
 import com.PinkCats.bandwidthoptimizer.connection.ConnectionDisconnectClassifier;
 import com.PinkCats.bandwidthoptimizer.debug.PacketClassTraceDiagnostic;
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.ConnectionProtocolNameCompat;
 import com.PinkCats.bandwidthoptimizer.report.ChunkBoundaryBandwidthRecorder;
 import com.PinkCats.bandwidthoptimizer.report.ChannelTransportPacketRankCaptureManager;
-import com.PinkCats.bandwidthoptimizer.server.stat.ChannelBandwidthStats;
-import com.PinkCats.bandwidthoptimizer.server.stat.ServerBandwidthStatsRegistry;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
@@ -282,7 +280,7 @@ public final class ChannelTransportBatchManager {
                 failStatefulBatchCommit(channel, "outbound-batch-flush", failure);
                 return;
             }
-            recordOutboundBatchTransportStats(completion.context(), readProtocolName(completion.context()), completion.frame());
+            ChannelTrafficAccounting.recordOutboundMetadata(completion.context(), readProtocolName(completion.context()), completion.frame());
             ChannelTransportPacketRankCaptureManager.completeBatchTransportCaptureMetadata(
                     completion.packetCaptures(),
                     completion.frame()
@@ -416,7 +414,7 @@ public final class ChannelTransportBatchManager {
                         directPacketBytes.length
                 );
             }
-            recordOutboundBatchBypassStats(context, protocolName, directPacketBytes.length);
+            ChannelTrafficAccounting.recordBypass(context, protocolName, directPacketBytes.length, 1);
             PacketClassTraceDiagnostic.completeOutboundBatch(
                     pendingPacket.packetClassTraceToken(),
                     "direct",
@@ -428,30 +426,6 @@ public final class ChannelTransportBatchManager {
         context.flush();
         ChannelTransportPacketRankCaptureManager.completeDirectFallbackCapture(drainedBatch.packetCaptures());
         completeDirectBatchBoundaryTrace(drainedBatch.pendingPackets(), reason);
-    }
-
-    private static void recordOutboundBatchTransportStats(
-            ChannelHandlerContext context,
-            String protocolName,
-            ChannelTransportPacketCodec.WrappedTransportFrameMetadata wrappedFrame
-    ) {
-        ChannelTransportTelemetry.recordOutboundWrapMetadata(protocolName, wrappedFrame);
-        ChannelBandwidthStats stats = ServerBandwidthStatsRegistry.getOrCreate(context);
-        if (stats != null && wrappedFrame != null) {
-            stats.recordOutboundTransportFrame(wrappedFrame.transportFrameLength(), 1);
-        }
-    }
-
-    private static void recordOutboundBatchBypassStats(
-            ChannelHandlerContext context,
-            String protocolName,
-            int byteLength
-    ) {
-        ChannelTransportTelemetry.recordOutboundBypass(protocolName, byteLength);
-        ChannelBandwidthStats stats = ServerBandwidthStatsRegistry.getOrCreate(context);
-        if (stats != null) {
-            stats.recordOutboundBypass(byteLength, 1);
-        }
     }
 
     private static void completeDirectBatchBoundaryTrace(List<PendingOutboundPacket> pendingPackets, String reason) {

@@ -18,7 +18,6 @@ import com.PinkCats.bandwidthoptimizer.util.annotation.Incomplete;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.ChannelTransportOperationTelemetry;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCaptureHooks;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCapturedFrame;
-import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelTransportTelemetry;
 import com.PinkCats.bandwidthoptimizer.channel.debug.NettySpikeProbe;
 import com.PinkCats.bandwidthoptimizer.channel.packet.ChannelTransportBypassPacketList;
 import com.PinkCats.bandwidthoptimizer.chunk.classify.ChunkOutboundObservationService;
@@ -38,8 +37,6 @@ import com.PinkCats.bandwidthoptimizer.mixin.minecraft.ServerboundCustomPayloadP
 import com.PinkCats.bandwidthoptimizer.report.ChunkBoundaryBandwidthRecorder;
 import com.PinkCats.bandwidthoptimizer.report.ChannelTransportPacketRankCaptureManager;
 import com.PinkCats.bandwidthoptimizer.report.ChannelTransportPacketRankSourceResolver;
-import com.PinkCats.bandwidthoptimizer.server.stat.ChannelBandwidthStats;
-import com.PinkCats.bandwidthoptimizer.server.stat.ServerBandwidthStatsRegistry;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
@@ -134,7 +131,7 @@ public final class ChannelTransportHooks {
                     outboundPacketFlow,
                     originalPacketBytes
             );
-            recordOutboundBypassStats(context, protocolName, originalPacketBytes.length, 1);
+            ChannelTrafficAccounting.recordBypass(context, protocolName, originalPacketBytes.length, 1);
             ChannelTransportPacketRankCaptureManager.recordDirectPassthrough(
                     context,
                     protocolName,
@@ -201,7 +198,7 @@ public final class ChannelTransportHooks {
             );
             HotpathCostProbe.end("hook.forceDirect.directTrace", hotpathStartNanos);
             hotpathStartNanos = HotpathCostProbe.start();
-            recordOutboundBypassStats(context, protocolName, originalPacketBytes.length, 1);
+            ChannelTrafficAccounting.recordBypass(context, protocolName, originalPacketBytes.length, 1);
             HotpathCostProbe.end("hook.forceDirect.bypassStats", hotpathStartNanos);
             hotpathStartNanos = HotpathCostProbe.start();
             ChannelTransportPacketRankCaptureManager.recordDirectPassthrough(
@@ -305,7 +302,7 @@ public final class ChannelTransportHooks {
                     outboundPacketFlow,
                     originalPacketBytes
             );
-            recordOutboundBypassStats(context, protocolName, originalPacketBytes.length, 1);
+            ChannelTrafficAccounting.recordBypass(context, protocolName, originalPacketBytes.length, 1);
             ChannelTransportPacketRankCaptureManager.recordDirectPassthrough(
                     context,
                     protocolName,
@@ -353,7 +350,7 @@ public final class ChannelTransportHooks {
                         outboundPacketFlow,
                         directFallbackPacketBytes
                 );
-                recordOutboundBypassStats(context, protocolName, directFallbackPacketBytes.length, 1);
+                ChannelTrafficAccounting.recordBypass(context, protocolName, directFallbackPacketBytes.length, 1);
                 ChannelTransportPacketRankCaptureManager.completeSingleDirectFallbackCapture(
                         outboundPacketCapture,
                         directFallbackPacketBytes.length
@@ -422,7 +419,7 @@ public final class ChannelTransportHooks {
                         outboundPacketFlow,
                         directFallbackPacketBytes
                 );
-                recordOutboundBypassStats(context, protocolName, directFallbackPacketBytes.length, 1);
+                ChannelTrafficAccounting.recordBypass(context, protocolName, directFallbackPacketBytes.length, 1);
                 ChannelTransportPacketRankCaptureManager.completeSingleDirectFallbackCapture(
                         outboundPacketCapture,
                         directFallbackPacketBytes.length
@@ -528,7 +525,7 @@ public final class ChannelTransportHooks {
                         channelIdText(context)
                 );
             }
-            recordOutboundTransportStats(context, readProtocolName(context), wrappedFrame);
+            ChannelTrafficAccounting.recordOutbound(context, readProtocolName(context), wrappedFrame);
             ChannelTransportPacketRankCaptureManager.completeSingleTransportCapture(outboundPacketCapture, wrappedFrame);
             ChunkBoundaryBandwidthRecorder.completeOutboundTrace(
                     boundaryPacketTrace,
@@ -588,45 +585,8 @@ public final class ChannelTransportHooks {
 
 
     // bypass
-    private static void recordOutboundBypassStats(
-            ChannelHandlerContext context,
-            String protocolName,
-            int byteLength,
-            int packetCount
-    ) {
-        ChannelTransportTelemetry.recordOutboundBypass(protocolName, byteLength);
-        ChannelBandwidthStats stats = ServerBandwidthStatsRegistry.getOrCreate(context);
-        if (stats != null) {
-            stats.recordOutboundBypass(byteLength, packetCount);
-        }
-    }
-
-    private static void recordOutboundTransportStats(
-            ChannelHandlerContext context,
-            String protocolName,
-            ChannelTransportPacketCodec.WrappedTransportFrame wrappedFrame
-    ) {
-        ChannelTransportTelemetry.recordOutboundWrap(protocolName, wrappedFrame);
-        ChannelBandwidthStats stats = ServerBandwidthStatsRegistry.getOrCreate(context);
-        if (stats != null && wrappedFrame != null) {
-            stats.recordOutboundTransportFrame(wrappedFrame.transportFrameLength(), 1);
-        }
-    }
-
 
     // in
-    private static void recordInboundTransportStats(
-            ChannelHandlerContext context,
-            String protocolName,
-            ChannelTransportPacketCodec.UnwrappedTransportFrame unwrappedFrame
-    ) {
-        ChannelTransportTelemetry.recordInboundUnwrap(protocolName, unwrappedFrame);
-        ChannelBandwidthStats stats = ServerBandwidthStatsRegistry.getOrCreate(context);
-        if (stats != null && unwrappedFrame != null) {
-            stats.recordInboundTransportFrame(unwrappedFrame.inboundFrameBytes(), 1);
-        }
-    }
-
     // Decode direct transport frames before vanilla packet id decoding.
     public static <T extends PacketListener> boolean tryDecodeInboundTransportFrame(
             ChannelHandlerContext context,
@@ -662,7 +622,7 @@ public final class ChannelTransportHooks {
                     );
             decodeInboundPacketsIntoOutput(context, directEnvelopeFrame, inboundPacketBytes, out, packetDecoderFlowAccess);
             in.readerIndex(in.writerIndex());
-            recordInboundTransportStats(context, readProtocolName(context), directEnvelopeFrame);
+            ChannelTrafficAccounting.recordInbound(context, readProtocolName(context), directEnvelopeFrame);
             return true;
         }
 
@@ -686,7 +646,7 @@ public final class ChannelTransportHooks {
         acknowledgeEmbeddedStreamingBoundary(context, packetDecoderFlowAccess, transportSession, unwrappedFrame);
         decodeInboundPacketsIntoOutput(context, unwrappedFrame, inboundPacketBytes, out, packetDecoderFlowAccess);
         in.readerIndex(in.writerIndex());
-        recordInboundTransportStats(context, readProtocolName(context), unwrappedFrame);
+        ChannelTrafficAccounting.recordInbound(context, readProtocolName(context), unwrappedFrame);
         return true;
     }
 
@@ -758,7 +718,7 @@ public final class ChannelTransportHooks {
 
             List<Object> restoredPackets = new ArrayList<>();
             decodeInboundPacketsIntoOutput(context, unwrappedFrame, transportFrameBytes, restoredPackets, packetDecoderFlowAccess);
-            recordInboundTransportStats(context, readProtocolName(context), unwrappedFrame);
+            ChannelTrafficAccounting.recordInbound(context, readProtocolName(context), unwrappedFrame);
             expandedAny = true;
             index = replaceDecodedCarrierWithRestoredPackets(out, index, restoredPackets);
         }

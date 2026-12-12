@@ -57,28 +57,10 @@ import java.util.concurrent.atomic.AtomicLong;
 
 public final class ChunkTransportDispatcher {
 
-    private static final String WATCH_BOUNDARY_REUSE_PROBE_MISS_REASON =
-            "runtime_ref_missing_base_after_watch_boundary_reuse_probe";
     private static final String WATCH_BOUNDARY_REUSE_PROBE_ACK_REASON =
             "runtime_ref_reused_after_watch_boundary";
-    private static final String WATCH_BOUNDARY_REUSE_PROBE_FALLBACK_FULL_REASON =
-            "fallback_full_after_watch_boundary_reuse_probe_miss";
-    private static final String WATCH_BOUNDARY_REUSE_PROBE_FALLBACK_INVALIDATE_REASON =
-            "runtime_watch_boundary_reuse_probe_fallback_unavailable";
     private static final String WATCH_BOUNDARY_REFRESH_PATCH_ACK_REASON =
             "runtime_patch_reused_after_watch_boundary";
-    private static final String WATCH_BOUNDARY_REFRESH_PATCH_FALLBACK_FULL_REASON =
-            "fallback_full_after_watch_boundary_refresh_patch_miss";
-    private static final String WATCH_BOUNDARY_REFRESH_PATCH_FALLBACK_INVALIDATE_REASON =
-            "runtime_watch_boundary_refresh_patch_fallback_unavailable";
-    private static final String RUNTIME_REF_FALLBACK_FULL_REASON =
-            "fallback_full_after_runtime_ref_missing_base";
-    private static final String RUNTIME_PATCH_FALLBACK_FULL_REASON =
-            "fallback_full_after_runtime_patch_missing_full_base";
-    private static final String RUNTIME_REF_FALLBACK_INVALIDATE_REASON =
-            "runtime_ref_fallback_unavailable";
-    private static final String RUNTIME_PATCH_FALLBACK_INVALIDATE_REASON =
-            "runtime_patch_fallback_unavailable";
     private static final AtomicLong OUTBOUND_FULL_FRAME_COUNT = new AtomicLong();
     private static final AtomicLong OUTBOUND_REF_FRAME_COUNT = new AtomicLong();
     private static final AtomicLong OUTBOUND_PATCH_FRAME_COUNT = new AtomicLong();
@@ -836,7 +818,7 @@ public final class ChunkTransportDispatcher {
                 logInboundControlFrame(context, packetBytes, envelope.frame(), INBOUND_NACK_FRAME_COUNT);
                 return ChunkInboundDecodeResult.consumeControlFrame();
             }
-            if (tryHandleRecoverableFullChunkNack(context, envelope.frame())) {
+            if (ChunkNackRecovery.tryRecover(context, envelope.frame())) {
                 logInboundControlFrame(context, packetBytes, envelope.frame(), INBOUND_NACK_FRAME_COUNT);
                 return ChunkInboundDecodeResult.consumeControlFrame();
             }
@@ -1094,7 +1076,6 @@ public final class ChunkTransportDispatcher {
                 );
         return preferSmallerBeneficialPatchResult(primaryPatchBuildResult, storedFullFallbackPatchBuildResult);
     }
-
 
     private static ChunkPeerChunkStateSnapshot resolvePlanningChunkSnapshot(
             ChannelHandlerContext context,
@@ -1408,7 +1389,6 @@ public final class ChunkTransportDispatcher {
         return ChunkHeavyProtocolBypassPacketList.shouldBypassHeavyChunkProtocol(packet);
     }
 
-
     private static ChunkHotspotFrame buildRuntimeFrame(
             ChunkPacketDescriptor descriptor,
             ChunkPeerStateSnapshot peerSnapshot,
@@ -1446,7 +1426,6 @@ public final class ChunkTransportDispatcher {
         return peerSnapshot != null && peerSnapshot.epoch() > 0L;
     }
 
-
     private static byte[] resolveTransportPayloadBytes(
             ChunkPlanDecision decision,
             ChunkPatchBuilder.ChunkPatchBuildResult patchBuildResult,
@@ -1465,7 +1444,6 @@ public final class ChunkTransportDispatcher {
 
         return originalPacketBytes == null ? new byte[0] : originalPacketBytes.clone();
     }
-
 
     private static byte[] tryRestorePatchedPacket(ChannelHandlerContext context, ChunkTransportEnvelope envelope) {
         if (context == null || envelope == null || envelope.frame() == null) {
@@ -1656,7 +1634,6 @@ public final class ChunkTransportDispatcher {
         return ClientboundPlayPacketCodec.decodePacket(restoredPacketBytes);
     }
 
-
     private static boolean hasMatchingSnapshotFullBase(ChunkShadowSnapshot chunkSnapshot, ChunkHotspotFrame frame) {
         return chunkSnapshot != null
                 && frame != null
@@ -1670,13 +1647,12 @@ public final class ChunkTransportDispatcher {
         if (isWatchBoundaryRefreshPatchFrame(frame)
                 && frame != null
                 && frame.hotspotKind() == ChunkHotspotKind.FULL_CHUNK
-                && hasDistinctTargetFullSnapshot(frame)
+                && ChunkNackRecovery.hasDistinctTargetFullSnapshot(frame)
                 && frame.fullSnapshotVersion() > 1L) {
             return frame.fullSnapshotVersion() - 1L;
         }
         return frame == null ? 0L : frame.fullSnapshotVersion();
     }
-
 
     private static ChunkLanePacketSnapshot resolvePatchBasePacketSnapshot(
             ChunkShadowSnapshot chunkSnapshot,
@@ -1704,7 +1680,6 @@ public final class ChunkTransportDispatcher {
         return basePacketSnapshot;
     }
 
-
     private static ChunkHotspotFrameOp mapOperation(ChunkPlanDecisionKind decisionKind) {
         if (decisionKind == ChunkPlanDecisionKind.PUBLISH_FULL) {
             return ChunkHotspotFrameOp.PUBLISH_FULL;
@@ -1714,7 +1689,6 @@ public final class ChunkTransportDispatcher {
         }
         return ChunkHotspotFrameOp.PUBLISH_PATCH;
     }
-
 
     private static String resolveBaseSnapshotHash(ChunkPlanDecision decision) {
         if (decision == null) {
@@ -1916,109 +1890,11 @@ public final class ChunkTransportDispatcher {
                 || frame.operation() == ChunkHotspotFrameOp.PUBLISH_PATCH);
     }
 
-    private static boolean isWatchBoundaryReuseProbeMiss(ChunkHotspotFrame frame) {
-        return frame != null
-                && frame.operation() == ChunkHotspotFrameOp.NACK
-                && WATCH_BOUNDARY_REUSE_PROBE_MISS_REASON.equals(frame.reason());
-    }
-
-    private static boolean isWatchBoundaryRefreshPatchMiss(ChunkHotspotFrame frame) {
-        return frame != null
-                && frame.operation() == ChunkHotspotFrameOp.NACK
-                && frame.hotspotKind() == ChunkHotspotKind.FULL_CHUNK
-                && hasDistinctTargetFullSnapshot(frame);
-    }
-
-    private static boolean tryHandleRecoverableFullChunkNack(
-            ChannelHandlerContext context,
-            ChunkHotspotFrame frame
-    ) {
-        if (!isRecoverableFullChunkMiss(frame)) {
-            return false;
-        }
-
-        ChunkPeerStateManager.negativeAcknowledgeOutboundChunk(context, frame);
-        ChunkWatchBoundaryReusePendingStore.PendingFullReplay pendingReplay =
-                ChunkWatchBoundaryReusePendingStore.takePendingFull(context.channel(), frame);
-        if (pendingReplay != null
-                && ChunkTransportControlFrameSender.sendReplayFullFrame(
-                context.channel(),
-                pendingReplay.probeFrame(),
-                pendingReplay.copyOriginalPacketBytes(),
-                resolveRecoverableFallbackFullReason(frame)
-        )) {
-            ChunkLoadDelayProbe.logServerNackRecovery(
-                    context,
-                    frame,
-                    true,
-                    pendingReplay.copyOriginalPacketBytes().length,
-                    resolveRecoverableFallbackFullReason(frame)
-            );
-            return true;
-        }
-
-        ChunkTransportControlFrameSender.sendInvalidate(
-                context,
-                frame,
-                resolveRecoverableFallbackInvalidateReason(frame)
-        );
-        ChunkLoadDelayProbe.logServerNackRecovery(
-                context,
-                frame,
-                false,
-                0,
-                resolveRecoverableFallbackInvalidateReason(frame)
-        );
-        return true;
-    }
-
-    private static boolean isRecoverableFullChunkMiss(ChunkHotspotFrame frame) {
-        return isWatchBoundaryReuseProbeMiss(frame)
-                || isWatchBoundaryRefreshPatchMiss(frame)
-                || isRuntimeRefMissingBase(frame)
-                || isRuntimePatchMissingFullBase(frame);
-    }
-
-    private static boolean isRuntimeRefMissingBase(ChunkHotspotFrame frame) {
-        return frame != null
-                && frame.operation() == ChunkHotspotFrameOp.NACK
-                && frame.hotspotKind() == ChunkHotspotKind.FULL_CHUNK
-                && "runtime_ref_missing_base".equals(frame.reason());
-    }
-
-    private static boolean isRuntimePatchMissingFullBase(ChunkHotspotFrame frame) {
-        return frame != null
-                && frame.operation() == ChunkHotspotFrameOp.NACK
-                && frame.hotspotKind() == ChunkHotspotKind.FULL_CHUNK
-                && "runtime_patch_missing_full_base".equals(frame.reason());
-    }
-
-    private static String resolveRecoverableFallbackFullReason(ChunkHotspotFrame frame) {
-        return isWatchBoundaryRefreshPatchMiss(frame)
-                ? WATCH_BOUNDARY_REFRESH_PATCH_FALLBACK_FULL_REASON
-                : isWatchBoundaryReuseProbeMiss(frame)
-                ? WATCH_BOUNDARY_REUSE_PROBE_FALLBACK_FULL_REASON
-                : isRuntimePatchMissingFullBase(frame)
-                ? RUNTIME_PATCH_FALLBACK_FULL_REASON
-                : RUNTIME_REF_FALLBACK_FULL_REASON;
-    }
-
-    private static String resolveRecoverableFallbackInvalidateReason(ChunkHotspotFrame frame) {
-        return isWatchBoundaryRefreshPatchMiss(frame)
-                ? WATCH_BOUNDARY_REFRESH_PATCH_FALLBACK_INVALIDATE_REASON
-                : isWatchBoundaryReuseProbeMiss(frame)
-                ? WATCH_BOUNDARY_REUSE_PROBE_FALLBACK_INVALIDATE_REASON
-                : isRuntimePatchMissingFullBase(frame)
-                ? RUNTIME_PATCH_FALLBACK_INVALIDATE_REASON
-                : RUNTIME_REF_FALLBACK_INVALIDATE_REASON;
-    }
-
     private static String resolveRefMissingBaseReason(ChunkHotspotFrame frame) {
         return isWatchBoundaryReuseProbeFrame(frame)
-                ? WATCH_BOUNDARY_REUSE_PROBE_MISS_REASON
+                ? ChunkNackRecovery.WATCH_BOUNDARY_REUSE_PROBE_MISS_REASON
                 : "runtime_ref_missing_base";
     }
-
 
     private static String resolveTrimmedBudgetIgnoreReason(
             ChannelHandlerContext context,
@@ -2036,7 +1912,6 @@ public final class ChunkTransportDispatcher {
                 + "::"
                 + tombstone.reason();
     }
-
 
     private static boolean matchesCurrentReceiverBaseControlFrame(
             ChunkPeerChunkStateSnapshot chunkSnapshot,
@@ -2066,12 +1941,11 @@ public final class ChunkTransportDispatcher {
                 && channelSnapshot.epoch() == frame.epoch();
     }
 
-
     private static String resolveReceiverControlFrameMatchHash(ChunkHotspotFrame frame) {
         if (frame == null) {
             return "";
         }
-        if (hasDistinctTargetFullSnapshot(frame)) {
+        if (ChunkNackRecovery.hasDistinctTargetFullSnapshot(frame)) {
             return frame.payloadHash() == null ? "" : frame.payloadHash();
         }
         if (frame.baseSnapshotHash() != null && !frame.baseSnapshotHash().isBlank()) {
@@ -2079,16 +1953,6 @@ public final class ChunkTransportDispatcher {
         }
         return frame.payloadHash() == null ? "" : frame.payloadHash();
     }
-
-    private static boolean hasDistinctTargetFullSnapshot(ChunkHotspotFrame frame) {
-        return frame != null
-                && frame.baseSnapshotHash() != null
-                && !frame.baseSnapshotHash().isBlank()
-                && frame.payloadHash() != null
-                && !frame.payloadHash().isBlank()
-                && !frame.baseSnapshotHash().equals(frame.payloadHash());
-    }
-
 
     private static void logIgnoredReceiverControlFrame(
             String label,
@@ -2111,7 +1975,6 @@ public final class ChunkTransportDispatcher {
                 currentChunkSnapshot == null ? "<missing>" : currentChunkSnapshot.summaryText()
         );
     }
-
 
     private static long incrementOutboundFrameCount(ChunkHotspotFrameOp operation) {
         if (operation == ChunkHotspotFrameOp.PUBLISH_REF) {

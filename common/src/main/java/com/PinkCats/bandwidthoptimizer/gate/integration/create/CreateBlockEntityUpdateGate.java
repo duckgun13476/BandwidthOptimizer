@@ -600,8 +600,8 @@ public final class CreateBlockEntityUpdateGate {
     }
 
     private static DynamicTarget resolveDynamicTargetOnServerThread(ServerPlayer player, BlockPos pos, String typeKey) {
-        Vec3 vanillaTarget = centerOf(pos);
-        Vec3[] vanillaPoints = cornersOf(pos);
+        Vec3 vanillaTarget = CreateTargetGeometry.centerOf(pos);
+        Vec3[] vanillaPoints = CreateTargetGeometry.cornersOf(pos);
         if (isMovingContraptionController(typeKey)) {
             DynamicTarget createTarget = resolveCreateContraptionTarget(player, pos, typeKey);
             if (createTarget != null) {
@@ -647,8 +647,8 @@ public final class CreateBlockEntityUpdateGate {
     }
 
     private static DynamicTarget forceImmediateTarget(BlockPos pos) {
-        Vec3 target = centerOf(pos);
-        return new DynamicTarget(target, cornersOf(pos), true, false);
+        Vec3 target = CreateTargetGeometry.centerOf(pos);
+        return new DynamicTarget(target, CreateTargetGeometry.cornersOf(pos), true, false);
     }
 
     private static void rememberPreparedDynamicTarget(Packet<?> packet, DynamicTarget dynamicTarget) {
@@ -735,7 +735,7 @@ public final class CreateBlockEntityUpdateGate {
             if (entityBounds == null) {
                 continue;
             }
-            bounds = bounds == null ? entityBounds : union(bounds, entityBounds);
+            bounds = bounds == null ? entityBounds : CreateTargetGeometry.union(bounds, entityBounds);
         }
         if (bounds == null) {
             if (CreateContraptionReferenceResolver.isKnownIdle(blockEntity, typeKey)) {
@@ -743,7 +743,7 @@ public final class CreateBlockEntityUpdateGate {
             }
             return null;
         }
-        return new DynamicTarget(centerOf(bounds), cornersOf(bounds), false, true);
+        return new DynamicTarget(CreateTargetGeometry.centerOf(bounds), CreateTargetGeometry.cornersOf(bounds), false, true);
     }
 
     static CreateContraptionReferenceResolver.Resolution resolveCreateContraptionReferences(BlockEntity blockEntity) {
@@ -782,43 +782,6 @@ public final class CreateBlockEntityUpdateGate {
         }
     }
 
-    static AABB union(AABB first, AABB second) {
-        return new AABB(
-                Math.min(first.minX, second.minX),
-                Math.min(first.minY, second.minY),
-                Math.min(first.minZ, second.minZ),
-                Math.max(first.maxX, second.maxX),
-                Math.max(first.maxY, second.maxY),
-                Math.max(first.maxZ, second.maxZ));
-    }
-
-    static Vec3 centerOf(AABB bounds) {
-        if (bounds == null) {
-            return null;
-        }
-        return new Vec3(
-                (bounds.minX + bounds.maxX) * 0.5D,
-                (bounds.minY + bounds.maxY) * 0.5D,
-                (bounds.minZ + bounds.maxZ) * 0.5D);
-    }
-
-    static Vec3[] cornersOf(AABB bounds) {
-        if (bounds == null) {
-            return new Vec3[0];
-        }
-        return new Vec3[] {
-                new Vec3(bounds.minX, bounds.minY, bounds.minZ),
-                new Vec3(bounds.maxX, bounds.minY, bounds.minZ),
-                new Vec3(bounds.minX, bounds.maxY, bounds.minZ),
-                new Vec3(bounds.maxX, bounds.maxY, bounds.minZ),
-                new Vec3(bounds.minX, bounds.minY, bounds.maxZ),
-                new Vec3(bounds.maxX, bounds.minY, bounds.maxZ),
-                new Vec3(bounds.minX, bounds.maxY, bounds.maxZ),
-                new Vec3(bounds.maxX, bounds.maxY, bounds.maxZ),
-                centerOf(bounds)
-        };
-    }
-
     private static void warnCreateContraptionFallback(ServerPlayer player, String typeKey, BlockPos pos) {
         long nowNanos = System.nanoTime();
         long previousNanos = LAST_CREATE_CONTRAPTION_FALLBACK_WARN_NANOS.get();
@@ -833,35 +796,6 @@ public final class CreateBlockEntityUpdateGate {
                 player == null ? "<unknown>" : player.getName().getString(),
                 typeKey,
                 pos);
-    }
-
-    private static Vec3 centerOf(BlockPos pos) {
-        if (pos == null) {
-            return null;
-        }
-        return new Vec3(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
-    }
-
-    private static Vec3[] cornersOf(BlockPos pos) {
-        if (pos == null) {
-            return new Vec3[0];
-        }
-        double minX = pos.getX();
-        double minY = pos.getY();
-        double minZ = pos.getZ();
-        double maxX = minX + 1.0D;
-        double maxY = minY + 1.0D;
-        double maxZ = minZ + 1.0D;
-        return new Vec3[] {
-                new Vec3(minX, minY, minZ),
-                new Vec3(maxX, minY, minZ),
-                new Vec3(minX, maxY, minZ),
-                new Vec3(maxX, maxY, minZ),
-                new Vec3(minX, minY, maxZ),
-                new Vec3(maxX, minY, maxZ),
-                new Vec3(minX, maxY, maxZ),
-                new Vec3(maxX, maxY, maxZ)
-        };
     }
 
     private static ResolvedPoints resolveSablePoints(ServerPlayer player, BlockPos pos, Vec3[] vanillaPoints) {
