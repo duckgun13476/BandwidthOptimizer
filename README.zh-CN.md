@@ -99,6 +99,12 @@ BandwidthOptimizer 在 Minecraft 或加载器完成数据包编码后观察完�
 
 默认配置已经适合大多数服务器和整合包，建议先直接使用默认值。需要进阶调整的管理员，可以在完成前后对照测试后再修改自动生成的客户端和通用配置文件，并使用 BO Stats 比较结果。
 
+通用配置位于 `config/bandwidthoptimizer-common.toml`。修改后重启，模板字典开关和容量限制请保持双端一致。Fabric 会保留现有文件，缺少的键使用默认值。
+
+`[streaming-zstd]` 下的 `cross_frame_enabled` 默认为 `true`，控制新连接的出站压缩是否跨帧复用历史。设为 `false` 仍会逐帧压缩。`-Dbandwidthoptimizer.streamingZstd` 优先于此项。`batch_streaming_zstd_level` 默认为 4，可选 1 到 20。
+
+旧的 `enable_batch_streaming_zstd` 默认值不代表实际运行状态，升级时不会沿用。旧版的单次压缩、引用去重、SHA-256 字典、异步编码和周期统计日志选项均已移除。旧文件中的对应键可删除。
+
 ## 兼容性
 
 已测试整合包：

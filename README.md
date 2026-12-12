@@ -161,6 +161,21 @@ modpacks. Start with the defaults. Advanced administrators can tune the generate
 client and common configuration files after comparing BO Stats reports before
 and after a controlled test.
 
+Restart after editing `config/bandwidthoptimizer-common.toml`. Match the template
+dictionary switch and capacity limits on both endpoints. Fabric preserves existing
+files and uses defaults for missing keys.
+
+Under `[streaming-zstd]`, `cross_frame_enabled` defaults to `true` and controls
+whether new connections reuse outbound compression history across frames. Set it
+to `false` to compress each frame independently. The JVM property
+`-Dbandwidthoptimizer.streamingZstd` takes precedence. The compression level
+`batch_streaming_zstd_level` defaults to 4 and accepts values from 1 to 20.
+
+The old `enable_batch_streaming_zstd` default did not reflect actual behavior,
+so upgrades ignore it. You can remove that key and the obsolete one-shot Zstd,
+reference deduplication, SHA-256 dictionary, asynchronous encoding and periodic
+statistics logging options from older files.
+
 ## Compatibility
 
 Tested modpacks:

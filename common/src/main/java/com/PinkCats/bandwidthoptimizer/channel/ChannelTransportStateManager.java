@@ -1,6 +1,7 @@
 package com.PinkCats.bandwidthoptimizer.channel;
 
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
+import com.PinkCats.bandwidthoptimizer.Config;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 import net.minecraft.network.protocol.PacketFlow;
@@ -35,9 +36,10 @@ public final class ChannelTransportStateManager {
     private static final boolean TEST_STREAMING_ENABLED =
             Boolean.getBoolean("bandwidthoptimizer.test.streamingZstd");
 
-    private static final boolean STREAMING_ENABLED =
-            TEST_STREAMING_ENABLED
-                    || Boolean.parseBoolean(System.getProperty("bandwidthoptimizer.streamingZstd", "true"));
+    private static boolean streamingEnabled() {
+        String override = System.getProperty("bandwidthoptimizer.streamingZstd");
+        return TEST_STREAMING_ENABLED || (override == null ? Config.crossFrameEnabled : Boolean.parseBoolean(override));
+    }
 
     private static final boolean TEST_DROP_FIRST_CLIENTBOUND_STREAMING_FRAME =
             Boolean.getBoolean("bandwidthoptimizer.test.dropFirstClientboundStreamingFrame");
@@ -61,7 +63,7 @@ public final class ChannelTransportStateManager {
             return existingSession;
 
         ChannelTransportSession newSession = new ChannelTransportSession();
-        if (STREAMING_ENABLED) {
+        if (streamingEnabled()) {
             newSession.setCrossFrameZstdEnabled(true);
         }
         ChannelTransportSession racedSession = channel.attr(TRANSPORT_SESSION_KEY).setIfAbsent(newSession);
@@ -77,8 +79,8 @@ public final class ChannelTransportStateManager {
             PacketFlow packetFlow,
             byte[] transportFrameBytes
     ) {
-        if (!STREAMING_ENABLED
-                || !TEST_DROP_FIRST_CLIENTBOUND_STREAMING_FRAME
+        if (!TEST_DROP_FIRST_CLIENTBOUND_STREAMING_FRAME
+                || !streamingEnabled()
                 || channel == null
                 || packetFlow != PacketFlow.CLIENTBOUND
                 || !ChannelTransportPacketCodec.isStreamingFrame(transportFrameBytes)) {

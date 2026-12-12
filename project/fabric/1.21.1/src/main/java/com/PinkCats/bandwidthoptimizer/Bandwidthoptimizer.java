@@ -50,13 +50,13 @@ public class Bandwidthoptimizer implements ModInitializer {
     @Override
     public void onInitialize() {
         configureNetworkProtocolVersion(readModVersionFromModMetadata());
+        Config.load();
         ZstdRuntimeSupport.configureNativeTempFolder();
         if (ChannelCaptureRuntimeConfig.isJsonlCaptureEnabled()) {
             ChannelFrameJsonlLogger.initializeOutputFiles();
         }
         ChunkHotspotVerifyHooks.initializeOutputFiles();
         ChannelTransportRuntimeGuard.initialize();
-        Config.applyRuntimeConfig(Config.currentLocalRuntimeConfig());
         FabricBandwidthOptimizerLifecycle.register();
         ChannelTransportNetworkChannel.register();
         ChannelTransportNetworkChannel.registerServerReceiver();

@@ -53,13 +53,13 @@ public class Bandwidthoptimizer implements ModInitializer {
     public void onInitialize() {
         Torqueapi.ensureInitialized();
         configureNetworkProtocolVersion(readModVersionFromModMetadata());
+        Config.load();
         ZstdRuntimeSupport.configureNativeTempFolder();
         if (ChannelCaptureRuntimeConfig.isJsonlCaptureEnabled()) {
             ChannelFrameJsonlLogger.initializeOutputFiles();
         }
         ChunkHotspotVerifyHooks.initializeOutputFiles();
         ChannelTransportRuntimeGuard.initialize();
-        Config.applyRuntimeConfig(Config.currentLocalRuntimeConfig());
         BandwidthOptimizerLifecycle.register(TorqueLayer.platform());
         ChannelTransportNetworkChannel.register();
         ChannelTransportNetworkChannel.registerServerReceiver();

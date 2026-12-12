@@ -610,6 +610,14 @@ tasks.register('runChannelJsonlCompare', JavaExec) {
     mainClass = 'com.PinkCats.bandwidthoptimizer.test.ChannelJsonlCompareMain'
 }
 
+tasks.register('runPlaySettingsRegression', JavaExec) {
+    group = 'verification'
+    description = 'Verifies PLAY configuration loading, overrides and session boundaries.'
+    dependsOn(tasks.named('testClasses'))
+    classpath = files(sourceSets.test.output, sourceSets.main.runtimeClasspath, sourceSets.test.runtimeClasspath)
+    mainClass = 'com.PinkCats.bandwidthoptimizer.PlaySettingsRegressionMain'
+}
+
 tasks.register('runCrossFrameZstdRegression', JavaExec) {
     group = 'verification'
     description = 'Verifies NeoForge 1.21.1 cross-frame Zstd reuse and recovery.'
