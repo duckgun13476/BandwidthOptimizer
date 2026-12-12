@@ -105,6 +105,8 @@ BandwidthOptimizer 在 Minecraft 或加载器完成数据包编码后观察完�
 
 旧的 `enable_batch_streaming_zstd` 默认值不代表实际运行状态，升级时不会沿用。旧版的单次压缩、引用去重、SHA-256 字典、异步编码和周期统计日志选项均已移除。旧文件中的对应键可删除。
 
+Fabric 客户端在 `config/bandwidthoptimizer-client.toml` 的 `[client-chunk-cache]` 下读取缓存设置。内存预算默认 110 MiB，剩余 10 MiB 时开始回收。磁盘上限默认 256 MiB，备份默认开启，间隔 600 秒。
+
 ## 兼容性
 
 已测试整合包：

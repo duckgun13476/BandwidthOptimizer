@@ -176,6 +176,10 @@ so upgrades ignore it. You can remove that key and the obsolete one-shot Zstd,
 reference deduplication, SHA-256 dictionary, asynchronous encoding and periodic
 statistics logging options from older files.
 
+Fabric clients read `[client-chunk-cache]` in `config/bandwidthoptimizer-client.toml`.
+The default memory budget is 110 MiB. Recycling starts when less than 10 MiB
+remains. The disk budget defaults to 256 MiB, with backups enabled every 600 seconds.
+
 ## Compatibility
 
 Tested modpacks:

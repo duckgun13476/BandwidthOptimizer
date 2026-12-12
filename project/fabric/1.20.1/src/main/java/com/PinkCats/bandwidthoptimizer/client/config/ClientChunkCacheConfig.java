@@ -2,6 +2,8 @@ package com.PinkCats.bandwidthoptimizer.client.config;
 
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import com.PinkCats.bandwidthoptimizer.Config;
+import com.PinkCats.bandwidthoptimizer.FabricTomlSettings;
+import net.fabricmc.loader.api.FabricLoader;
 import com.PinkCats.bandwidthoptimizer.chunk.persistent.ChunkPersistentClientCache;
 
 public final class ClientChunkCacheConfig {
@@ -15,14 +17,15 @@ public final class ClientChunkCacheConfig {
             "bandwidthoptimizer.clientPersistentChunkCacheBackupEnabled";
     private static final String PERSISTENT_CACHE_BACKUP_INTERVAL_MILLIS_PROPERTY =
             "bandwidthoptimizer.clientPersistentChunkCacheBackupMillis";
-    private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
 
-    public static final ForgeConfigSpec.IntValue CHUNK_CACHE_MAX_MEMORY_MB;
-    public static final ForgeConfigSpec.IntValue CHUNK_CACHE_RECYCLE_TRIGGER_FREE_MB;
-    public static final ForgeConfigSpec.IntValue PERSISTENT_CACHE_MAX_DISK_MB;
-    public static final ForgeConfigSpec.BooleanValue PERSISTENT_CACHE_BACKUP_ENABLED;
-    public static final ForgeConfigSpec.IntValue PERSISTENT_CACHE_BACKUP_INTERVAL_SECONDS;
-    public static final ForgeConfigSpec SPEC;
+    private static final String DEFAULT_FILE = """
+            [client-chunk-cache]
+            chunk_cache_max_memory_mb = 110
+            chunk_cache_recycle_trigger_free_mb = 10
+            persistent_cache_max_disk_mb = 256
+            persistent_cache_backup_enabled = true
+            persistent_cache_backup_interval_seconds = 600
+            """;
 
     private static volatile int chunkCacheMaxMemoryMb = Config.RuntimeProperty.Client.DEFAULT_CHUNK_CACHE_MAX_MEMORY_MB;
     private static volatile int chunkCacheRecycleTriggerFreeMb =
@@ -31,64 +34,20 @@ public final class ClientChunkCacheConfig {
     private static volatile boolean persistentCacheBackupEnabled = true;
     private static volatile int persistentCacheBackupIntervalSeconds = 600;
 
-    static {
-        BUILDER.comment("Client Chunk Cache Settings").push("client-chunk-cache");
-
-        CHUNK_CACHE_MAX_MEMORY_MB = BUILDER
-                .comment("")
-                .comment("--------------------------------------------------------------------------")
-                .comment("Maximum estimated memory budget in MiB used by the client-side chunk transport cache.")
-                .defineInRange("chunk_cache_max_memory_mb", 110, 50, 500);
-
-        CHUNK_CACHE_RECYCLE_TRIGGER_FREE_MB = BUILDER
-                .comment("")
-                .comment("--------------------------------------------------------------------------")
-                .comment("Start recycling old chunk cache entries when the remaining cache budget drops below this MiB threshold.")
-                .defineInRange("chunk_cache_recycle_trigger_free_mb", 10, 1, 128);
-
-        PERSISTENT_CACHE_MAX_DISK_MB = BUILDER
-                .comment("")
-                .comment("--------------------------------------------------------------------------")
-                .comment("Maximum persistent chunk cache size on disk in MiB. Excess data is removed during offline maintenance.")
-                .defineInRange("persistent_cache_max_disk_mb", 256, 128, 4096);
-
-        PERSISTENT_CACHE_BACKUP_ENABLED = BUILDER
-                .comment("")
-                .comment("--------------------------------------------------------------------------")
-                .comment("Enable client-only periodic backup for the persistent chunk cache zip.")
-                .define("persistent_cache_backup_enabled", true);
-
-        PERSISTENT_CACHE_BACKUP_INTERVAL_SECONDS = BUILDER
-                .comment("")
-                .comment("--------------------------------------------------------------------------")
-                .comment("Interval in seconds for copying the persistent chunk cache zip to a backup zip.")
-                .defineInRange("persistent_cache_backup_interval_seconds", 600, 1, 3600);
-
-        BUILDER.pop();
-        SPEC = BUILDER.build();
-    }
-
     private ClientChunkCacheConfig() {}
 
-
-    static void onLoad(final ModConfigEvent event) {
-        if (event.getConfig().getSpec() != SPEC) {
-            return;
-        }
-        applyRuntimeConfig(currentRuntimeConfig());
-    }
-
-
     public static RuntimeConfig currentRuntimeConfig() {
+        var settings = FabricTomlSettings.load(
+                FabricLoader.getInstance().getConfigDir().resolve("bandwidthoptimizer-client.toml"), DEFAULT_FILE);
+        String section = "client-chunk-cache.";
         return new RuntimeConfig(
-                readIntOverride(MAX_MEMORY_OVERRIDE_PROPERTY, CHUNK_CACHE_MAX_MEMORY_MB.get()),
-                readIntOverride(RECYCLE_TRIGGER_OVERRIDE_PROPERTY, CHUNK_CACHE_RECYCLE_TRIGGER_FREE_MB.get()),
-                PERSISTENT_CACHE_MAX_DISK_MB.get(),
-                PERSISTENT_CACHE_BACKUP_ENABLED.get(),
-                PERSISTENT_CACHE_BACKUP_INTERVAL_SECONDS.get()
+                readIntOverride(MAX_MEMORY_OVERRIDE_PROPERTY, settings.number(section + "chunk_cache_max_memory_mb", 110, 50, 500)),
+                readIntOverride(RECYCLE_TRIGGER_OVERRIDE_PROPERTY, settings.number(section + "chunk_cache_recycle_trigger_free_mb", 10, 1, 128)),
+                settings.number(section + "persistent_cache_max_disk_mb", 256, 128, 4096),
+                settings.flag(section + "persistent_cache_backup_enabled", true),
+                settings.number(section + "persistent_cache_backup_interval_seconds", 600, 1, 3600)
         );
     }
-
 
     // clear when cache over limit
     public static void applyRuntimeConfig(RuntimeConfig runtimeConfig) {
@@ -192,51 +151,4 @@ public final class ClientChunkCacheConfig {
             return false;
         }
     }
-
-    private static final class ForgeConfigSpec {
-        private static final class Builder {
-            Builder comment(String value) { return this; }
-            Builder push(String value) { return this; }
-            Builder pop() { return this; }
-            IntValue defineInRange(String name, int defaultValue, int minimum, int maximum) { return new IntValue(defaultValue); }
-            BooleanValue define(String name, boolean defaultValue) { return new BooleanValue(defaultValue); }
-            ForgeConfigSpec build() { return new ForgeConfigSpec(); }
-        }
-
-        private static final class IntValue {
-            private final int value;
-
-            private IntValue(int value) {
-                this.value = value;
-            }
-
-            int get() {
-                return value;
-            }
-        }
-
-        private static final class BooleanValue {
-            private final boolean value;
-
-            private BooleanValue(boolean value) {
-                this.value = value;
-            }
-
-            boolean get() {
-                return value;
-            }
-        }
-    }
-
-    private static final class ModConfigEvent {
-        private ModConfig getConfig() {
-            return new ModConfig();
-        }
-    }
-
-    private static final class ModConfig {
-        private Object getSpec() {
-            return null;
-        }
-    }}
-
+}
