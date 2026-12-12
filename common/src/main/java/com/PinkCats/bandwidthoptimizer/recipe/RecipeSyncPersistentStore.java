@@ -34,6 +34,11 @@ public final class RecipeSyncPersistentStore {
     private static final String ROOT_DIRECTORY = "recipe-sync-cache-v1";
     private static final String RECENT_FILE = "recent.txt";
     private static final String ALIASES_FILE = "semantic-aliases.txt";
+    // Both roles share this worker, including on an integrated server.
+    private static final int MAX_PENDING_WRITES = 128;
+    private static final int MAX_PENDING_WRITE_BYTES = ChannelTransportPayloadLimits.MAX_SINGLE_PACKET_BYTES;
+    private static int pendingWrites;
+    private static int pendingWriteBytes;
     private static final ExecutorService IO_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "BandwidthOptimizer-RecipeCache");
         thread.setDaemon(true);
@@ -172,48 +177,85 @@ public final class RecipeSyncPersistentStore {
 
     private static CompletableFuture<Boolean> storeAsync(
             Role role, String scopeHash, String semanticHash, byte[] packetBytes, int retain) {
-        byte[] safeBytes = packetBytes == null ? null : packetBytes.clone();
-        return CompletableFuture.supplyAsync(() -> {
-            if (!isSafeScope(scopeHash) || !RecipeSyncDeltaCodec.isHash(semanticHash)
-                    || safeBytes == null || safeBytes.length == 0
-                    || safeBytes.length > ChannelTransportPayloadLimits.MAX_SINGLE_PACKET_BYTES) {
-                return false;
-            }
-            String hash = RecipeSyncDeltaCodec.sha256(safeBytes);
-            Path directory = roleScopeDirectory(role, scopeHash);
-            Path blob = blobPath(role, scopeHash, hash);
-            try {
-                Files.createDirectories(directory.resolve("blobs"));
-                if (!Files.isRegularFile(blob) || load(role, scopeHash, hash) == null) {
-                    Path temporary = blob.resolveSibling(blob.getFileName() + ".tmp");
-                    try (DataOutputStream output = new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(
-                            Files.newOutputStream(temporary))))) {
-                        output.writeInt(MAGIC);
-                        output.writeInt(VERSION);
-                        output.writeInt(safeBytes.length);
-                        output.writeUTF(hash);
-                        output.write(safeBytes);
-                    }
-                    atomicMove(temporary, blob);
+        if (!isSafeScope(scopeHash) || !RecipeSyncDeltaCodec.isHash(semanticHash)
+                || packetBytes == null || packetBytes.length == 0 || !reserveWrite(packetBytes.length)) {
+            return CompletableFuture.completedFuture(false);
+        }
+
+        int length = packetBytes.length;
+        try {
+            byte[] snapshot = packetBytes.clone();
+            CompletableFuture<Boolean> result = new CompletableFuture<>();
+            IO_EXECUTOR.execute(() -> {
+                // Cancellation does not remove a queued task or release its snapshot.
+                boolean stored;
+                try {
+                    stored = !result.isCancelled() && writeSnapshot(role, scopeHash, semanticHash, snapshot, retain);
+                } catch (RuntimeException | Error failure) {
+                    releaseWrite(length);
+                    result.completeExceptionally(failure);
+                    return;
                 }
-                ArrayList<String> recentHashes = new ArrayList<>(retain);
-                addHash(recentHashes, hash, retain);
-                for (String recentHash : loadRecentHashes(directory, retain)) {
-                    addHash(recentHashes, recentHash, retain);
+                releaseWrite(length);
+                result.complete(stored);
+            });
+            return result;
+        } catch (RuntimeException | Error failure) {
+            releaseWrite(length);
+            throw failure;
+        }
+    }
+
+    private static synchronized boolean reserveWrite(int length) {
+        if (pendingWrites >= MAX_PENDING_WRITES || length > MAX_PENDING_WRITE_BYTES - pendingWriteBytes) {
+            return false;
+        }
+        pendingWrites++;
+        pendingWriteBytes += length;
+        return true;
+    }
+
+    private static synchronized void releaseWrite(int length) {
+        pendingWrites--;
+        pendingWriteBytes -= length;
+    }
+
+    private static boolean writeSnapshot(
+            Role role, String scopeHash, String semanticHash, byte[] safeBytes, int retain) {
+        String hash = RecipeSyncDeltaCodec.sha256(safeBytes);
+        Path directory = roleScopeDirectory(role, scopeHash);
+        Path blob = blobPath(role, scopeHash, hash);
+        try {
+            Files.createDirectories(directory.resolve("blobs"));
+            if (!Files.isRegularFile(blob) || load(role, scopeHash, hash) == null) {
+                Path temporary = blob.resolveSibling(blob.getFileName() + ".tmp");
+                try (DataOutputStream output = new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(
+                        Files.newOutputStream(temporary))))) {
+                    output.writeInt(MAGIC);
+                    output.writeInt(VERSION);
+                    output.writeInt(safeBytes.length);
+                    output.writeUTF(hash);
+                    output.write(safeBytes);
                 }
-                writeLatest(directory.resolve("latest.txt"), hash);
-                writeRecent(directory.resolve(RECENT_FILE), recentHashes);
-                LinkedHashMap<String, String> aliases = new LinkedHashMap<>(loadAliases(directory));
-                aliases.put(semanticHash, hash);
-                aliases.entrySet().removeIf(entry -> !recentHashes.contains(entry.getValue()));
-                writeAliases(directory.resolve(ALIASES_FILE), aliases);
-                prune(directory.resolve("blobs"), recentHashes);
-                return true;
-            } catch (IOException exception) {
-                warn("write recipe cache blob", scopeHash, exception);
-                return false;
+                atomicMove(temporary, blob);
             }
-        }, IO_EXECUTOR);
+            ArrayList<String> recentHashes = new ArrayList<>(retain);
+            addHash(recentHashes, hash, retain);
+            for (String recentHash : loadRecentHashes(directory, retain)) {
+                addHash(recentHashes, recentHash, retain);
+            }
+            writeLatest(directory.resolve("latest.txt"), hash);
+            writeRecent(directory.resolve(RECENT_FILE), recentHashes);
+            LinkedHashMap<String, String> aliases = new LinkedHashMap<>(loadAliases(directory));
+            aliases.put(semanticHash, hash);
+            aliases.entrySet().removeIf(entry -> !recentHashes.contains(entry.getValue()));
+            writeAliases(directory.resolve(ALIASES_FILE), aliases);
+            prune(directory.resolve("blobs"), recentHashes);
+            return true;
+        } catch (IOException exception) {
+            warn("write recipe cache blob", scopeHash, exception);
+            return false;
+        }
     }
 
     private static void writeLatest(Path latest, String hash) throws IOException {

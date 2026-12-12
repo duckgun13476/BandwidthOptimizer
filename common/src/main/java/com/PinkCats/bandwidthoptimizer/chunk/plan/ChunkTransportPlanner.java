@@ -12,6 +12,8 @@ import com.PinkCats.bandwidthoptimizer.chunk.snapshot.ChunkSnapshotFingerprint;
 import com.PinkCats.bandwidthoptimizer.chunk.peer.ChunkPeerChunkStateSnapshot;
 import com.PinkCats.bandwidthoptimizer.chunk.store.global.ChunkGlobalStoreObservation;
 
+import static com.PinkCats.bandwidthoptimizer.channel.algorithm.ExactEncoding.varIntSize;
+
 public final class ChunkTransportPlanner {
 
     private static final long MAX_DELTA_PACKETS_BEFORE_REFRESH = 64L;
@@ -870,12 +872,12 @@ public final class ChunkTransportPlanner {
                 chunkSnapshot == null ? 0L : chunkSnapshot.deltaBytesSinceFullSnapshot(),
                 reason == null ? "" : reason
         );
-        byte[] frameBytes = ChunkHotspotFrameCodec.encodeFrame(frame);
+        int frameBytes = ChunkHotspotFrameCodec.encodedSize(frame);
         int safePayloadBytes = Math.max(payloadBytes, 0);
         return ENVELOPE_MAGIC_BYTES
-                + computeVarIntBytes(frameBytes.length)
-                + frameBytes.length
-                + computeVarIntBytes(safePayloadBytes)
+                + varIntSize(frameBytes)
+                + frameBytes
+                + varIntSize(safePayloadBytes)
                 + safePayloadBytes;
     }
 
@@ -902,16 +904,6 @@ public final class ChunkTransportPlanner {
 
     private static int safeEncodedBytes(ChunkSnapshotFingerprint snapshotFingerprint) {
         return snapshotFingerprint == null ? 0 : Math.max(snapshotFingerprint.encodedBytes(), 0);
-    }
-
-    private static int computeVarIntBytes(int value) {
-        int remaining = value;
-        int byteCount = 1;
-        while ((remaining & -128) != 0) {
-            remaining >>>= 7;
-            byteCount++;
-        }
-        return byteCount;
     }
 
     private record ChunkPlanCostEstimate(

@@ -46,7 +46,22 @@ public final class ChunkPersistentBloomCatalogRegressionMain {
         }
         require(rejected, "Malformed Bloom payload was accepted");
         verifyControlOperationsRoundTrip();
+        verifyFrameSizes();
         System.out.println("Persistent cache Bloom catalog regression passed; falsePositives=" + falsePositives);
+    }
+
+    private static void verifyFrameSizes() {
+        for (ChunkHotspotFrameOp op : ChunkHotspotFrameOp.values()) {
+            for (int size : new int[]{0, 127, 128, 16383, 16384, 2097152}) {
+                ChunkHotspotFrame frame = new ChunkHotspotFrame(
+                        ChunkHotspotFrameCodec.PROTOCOL_VERSION, op, 17L, 29L, "PLAY", "test.Packet",
+                        ChunkHotspotKind.FULL_CHUNK, ChunkLaneKind.FULL,
+                        size == 0 ? null : ChunkPacketCoordinate.ofChunk(size, -size),
+                        size, 2L, 0L, null, "a".repeat(64), 0L, "区块🌍".repeat(20));
+                require(ChunkHotspotFrameCodec.encodedSize(frame) == ChunkHotspotFrameCodec.encodeFrame(frame).length,
+                        "Frame size differs from wire encoding for " + op + " at " + size);
+            }
+        }
     }
 
     private static void verifyControlOperationsRoundTrip() {

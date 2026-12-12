@@ -199,11 +199,14 @@ public final class RecipeSyncTransport {
             throw new IOException("Recipe sync result failed exact integrity validation");
         }
         session.setInboundRecipeBase(scopeHash, targetHash, semanticHash, restored);
-        byte[] durableBytes = restored.clone();
-        RecipeSyncPersistentStore.storeClientAsync(scopeHash, semanticHash, durableBytes).thenAccept(stored -> {
+        long epoch = session.inboundRecipeEpoch();
+        RecipeSyncPersistentStore.storeClientAsync(scopeHash, semanticHash, restored).thenAccept(stored -> {
             if (stored) {
-                runOnEventLoop(context.channel(), () -> ChunkTransportControlFrameSender.sendRecipeBaseReady(
-                        context.channel(), scopeHash, targetHash));
+                runOnEventLoop(context.channel(), () -> {
+                    if (isCurrentSession(context.channel(), session) && session.inboundRecipeEpoch() == epoch) {
+                        ChunkTransportControlFrameSender.sendRecipeBaseReady(context.channel(), scopeHash, targetHash);
+                    }
+                });
             }
         });
         return restored;
@@ -222,8 +225,11 @@ public final class RecipeSyncTransport {
             ChunkTransportControlFrameSender.sendClientRecipeBase(channel, scopeHash, generation, "disabled");
             return;
         }
+        long epoch = session.inboundRecipeEpoch();
         RecipeSyncPersistentStore.loadRecentClientAsync(scopeHash).thenAccept(bases -> runOnEventLoop(channel, () -> {
-            session.clearInboundRecipeBase();
+            if (!isCurrentSession(channel, session) || session.inboundRecipeEpoch() != epoch) {
+                return;
+            }
             for (int index = bases.size() - 1; index >= 0; index--) {
                 RecipeSyncPersistentStore.StoredBase base = bases.get(index);
                 session.setInboundRecipeBase(
@@ -246,6 +252,10 @@ public final class RecipeSyncTransport {
         String scopeHash = frame.baseSnapshotHash();
         String advertisedHashes = frame.payloadHash();
         long generation = frame.fullSnapshotVersion();
+        if (!channel.isOpen() || generation <= 0 || generation != RecipeSyncNegotiationGate.currentGeneration(channel)
+                || !ChunkPersistentServerScope.currentScopeHash().equals(scopeHash)) {
+            return;
+        }
         ChannelTransportSession session = ChannelTransportStateManager.getOrCreateSession(channel);
         if ("disabled".equals(advertisedHashes)) {
             session.setOutboundRecipeNegotiated(false);
@@ -262,6 +272,10 @@ public final class RecipeSyncTransport {
         }
         RecipeSyncPersistentStore.loadServerAsync(scopeHash, references.get(0).recipeHash()).thenAccept(base ->
                 runOnEventLoop(channel, () -> {
+            if (!isCurrentSession(channel, session) || !session.isOutboundRecipeNegotiated()
+                    || generation != RecipeSyncNegotiationGate.currentGeneration(channel)) {
+                return;
+            }
             if (base != null) {
                 session.setOutboundRecipeBase(
                         scopeHash, base.hash(), base.semanticHash(), base.copyPacketBytes());
@@ -274,8 +288,10 @@ public final class RecipeSyncTransport {
         if (!RecipeSyncRuntimeConfig.isEnabled() || context == null || frame == null) {
             return;
         }
-        ChannelTransportStateManager.getOrCreateSession(context.channel())
-                .promoteOutboundRecipeCandidate(frame.baseSnapshotHash(), frame.payloadHash());
+        ChannelTransportSession session = ChannelTransportStateManager.existingSession(context.channel());
+        if (session != null && context.channel().isOpen()) {
+            session.promoteOutboundRecipeCandidate(frame.baseSnapshotHash(), frame.payloadHash());
+        }
     }
 
     public static boolean isRecipeOperation(ChunkHotspotFrameOp operation) {
@@ -366,6 +382,10 @@ public final class RecipeSyncTransport {
             return ScopeIdentity.invalid();
         }
         return new ScopeIdentity(encoded.substring(0, separator), encoded.substring(separator + 1));
+    }
+
+    private static boolean isCurrentSession(Channel channel, ChannelTransportSession session) {
+        return channel.isOpen() && ChannelTransportStateManager.existingSession(channel) == session;
     }
 
     private static void runOnEventLoop(Channel channel, Runnable action) {

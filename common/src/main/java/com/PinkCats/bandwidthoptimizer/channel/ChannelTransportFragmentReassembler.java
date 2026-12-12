@@ -43,7 +43,8 @@ public final class ChannelTransportFragmentReassembler {
 
             byte[] transportFrameBytes = pending.complete();
             discardPendingFrame();
-            return ReceiveResult.complete(transportFrameBytes);
+            // PendingFrame.complete() builds a new array owned solely by this result.
+            return new ReceiveResult(ReceiveResult.Kind.COMPLETE, transportFrameBytes);
         } catch (RuntimeException exception) {
             discardPendingFrame();
             throw exception;

@@ -18,10 +18,16 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.protocol.game.ClientboundUpdateRecipesPacket;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 
 public final class RecipeSyncTransportLifecycleRegressionMain {
 
@@ -53,6 +59,7 @@ public final class RecipeSyncTransportLifecycleRegressionMain {
         require(first.applied() && first.operation() == ChunkHotspotFrameOp.RECIPE_FULL,
                 "missing base must send one full recipe frame");
         ChunkTransportEnvelope firstEnvelope = ChunkTransportEnvelopeCodec.decodeEnvelope(first.copyEncodedBytes());
+        verifyWriteBudget(firstEnvelope, baseBytes);
         byte[] firstRestored = RecipeSyncTransport.decodeDataFrame(
                 clientContext, firstEnvelope.frame(), firstEnvelope.copyOriginalPacketBytes());
         require(Arrays.equals(baseBytes, firstRestored), "full recipe frame must restore exact bytes");
@@ -97,6 +104,7 @@ public final class RecipeSyncTransportLifecycleRegressionMain {
                 "client must persist the older recipe tree");
         require(RecipeSyncPersistentStore.storeClientAsync(scopeHash, targetSemantic, targetBytes).get(),
                 "client must persist the latest recipe tree");
+        verifyLateRecipeResults(scopeHash, baseHash, baseSemantic, baseBytes.length);
         EmbeddedChannel reconnectedServer = channel();
         EmbeddedChannel reconnectedClient = channel();
         ChannelHandlerContext reconnectedServerContext = reconnectedServer.pipeline().firstContext();
@@ -110,6 +118,7 @@ public final class RecipeSyncTransportLifecycleRegressionMain {
         await(() -> reconnectedClientSession.inboundRecipeBase(scopeHash, baseHash) != null
                         && reconnectedClientSession.inboundRecipeBase(scopeHash, targetHash) != null,
                 reconnectedClient, "reconnected client must preload both durable recipe trees");
+        RecipeSyncNegotiationGate.arm(reconnectedServer);
         RecipeSyncTransport.onClientBaseAdvertisement(reconnectedServerContext,
                 clientBaseFrame(scopeHash,
                         targetSemantic + ":" + targetHash + ":" + targetBytes.length + ","
@@ -172,6 +181,141 @@ public final class RecipeSyncTransportLifecycleRegressionMain {
 
     private static EmbeddedChannel channel() {
         return new EmbeddedChannel(new ChannelDuplexHandler());
+    }
+
+    private static ExecutorService cacheWorker() throws ReflectiveOperationException {
+        var field = RecipeSyncPersistentStore.class.getDeclaredField("IO_EXECUTOR");
+        field.setAccessible(true);
+        return (ExecutorService) field.get(null);
+    }
+
+    private static void verifyWriteBudget(ChunkTransportEnvelope full, byte[] expected) throws Exception {
+        ExecutorService io = cacheWorker();
+        io.submit(() -> {}).get(10, TimeUnit.SECONDS);
+        String scope = ChunkPersistentServerScope.currentScopeHash();
+        String hash = RecipeSyncDeltaCodec.sha256(expected);
+        byte[] small = {1};
+        byte[] half = new byte[32 * 1024 * 1024];
+        EmbeddedChannel client = channel();
+        try {
+            // Use the completed server write's regular file as an unavailable directory.
+            Path root = BandwidthOptimizerOutputPaths.outputRoot();
+            Path latest = root.resolve("recipe-sync-cache-v1/server").resolve(scope).resolve("latest.txt");
+            require(Files.isRegularFile(latest), "initial server write must be durable");
+            String property = BandwidthOptimizerOutputPaths.OUTPUT_DIRECTORY_PROPERTY;
+            System.setProperty(property, latest.toString());
+            try {
+                require(!RecipeSyncPersistentStore.storeClientAsync(scope, hash, small).get(10, TimeUnit.SECONDS),
+                        "a failed write must not report success");
+            } finally {
+                System.setProperty(property, root.toString());
+            }
+
+            // Fill by count, then by bytes. Repeat to prove every reservation is returned.
+            for (int limit : new int[]{128, 2, 128, 2}) {
+                CountDownLatch resume = new CountDownLatch(1);
+                var barrier = io.submit(() -> resume.await(20, TimeUnit.SECONDS));
+                List<CompletableFuture<Boolean>> pending = new ArrayList<>();
+                try {
+                    byte[] payload = limit == 128 ? small : half;
+                    for (int i = 0; i < limit; i++) {
+                        var write = i % 2 == 0
+                                ? RecipeSyncPersistentStore.storeClientAsync(scope, hash, payload)
+                                : RecipeSyncPersistentStore.storeServerAsync(scope, hash, payload);
+                        require(!write.isDone(), "writes up to the exact budget must be admitted");
+                        pending.add(write);
+                    }
+                    var overflow = RecipeSyncPersistentStore.storeServerAsync(scope, hash, small);
+                    require(overflow.isDone() && !overflow.join(), "write beyond budget accepted at " + limit);
+                    if (limit == 2) {
+                        byte[] decoded = RecipeSyncTransport.decodeDataFrame(
+                                client.pipeline().firstContext(), full.frame(), full.copyOriginalPacketBytes());
+                        require(Arrays.equals(expected, decoded), "cache saturation must not block recipe delivery");
+                    }
+                    pending.get(0).cancel(false);
+                    var retry = RecipeSyncPersistentStore.storeClientAsync(scope, hash, small);
+                    require(retry.isDone() && !retry.join(), "cancellation released queued bytes too early");
+                } finally {
+                    pending.forEach(write -> write.cancel(false));
+                    resume.countDown();
+                    require(barrier.get(5, TimeUnit.SECONDS), "cache worker barrier expired");
+                    io.submit(() -> {}).get(10, TimeUnit.SECONDS);
+                }
+            }
+            client.runPendingTasks();
+            require(client.readOutbound() == null, "declined write must not send READY");
+            require(RecipeSyncPersistentStore.storeServerAsync(scope, hash, expected).get(10, TimeUnit.SECONDS),
+                    "writes must resume after cancellation and drain");
+        } finally {
+            client.finishAndReleaseAll();
+        }
+    }
+
+    private static void verifyLateRecipeResults(String scope, String hash, String semantic, int length)
+            throws Exception {
+        // Hold the single cache worker until a later negotiation has replaced the first one.
+        ExecutorService io = cacheWorker();
+        CountDownLatch resume = new CountDownLatch(1);
+        var barrier = io.submit(() -> resume.await(15, TimeUnit.SECONDS));
+        EmbeddedChannel server = channel();
+        EmbeddedChannel client = channel();
+        EmbeddedChannel replaced = channel();
+        try {
+            ChannelHandlerContext context = server.pipeline().firstContext();
+            ChannelTransportSession outbound = ChannelTransportStateManager.getOrCreateSession(server);
+            ChannelTransportSession inbound = ChannelTransportStateManager.getOrCreateSession(client);
+            String advertised = semantic + ":" + hash + ":" + length;
+            RecipeSyncNegotiationGate.arm(server);
+            RecipeSyncTransport.onClientBaseAdvertisement(context, clientBaseFrame(scope, advertised));
+            require(outbound.isOutboundRecipeNegotiated(), "current advertisement must be accepted");
+            long current = RecipeSyncNegotiationGate.arm(server);
+            outbound.clearOutboundRecipeBase();
+            RecipeSyncTransport.onClientBaseAdvertisement(context, clientBaseFrame(scope, "disabled"));
+            boolean staleDisabled = !outbound.isOutboundRecipeNegotiated();
+
+            RecipeSyncNegotiationGate.arm(replaced);
+            RecipeSyncTransport.onClientBaseAdvertisement(replaced.pipeline().firstContext(),
+                    clientBaseFrame(scope, advertised));
+            ChannelTransportSession retired = ChannelTransportStateManager.existingSession(replaced);
+            ChannelTransportStateManager.clearSession(replaced, "test-replacement");
+            ChannelTransportStateManager.getOrCreateSession(replaced);
+
+            RecipeSyncTransport.onServerScope(client.pipeline().firstContext(), serverScopeFrame(scope));
+            Config.enablePersistentRecipeDelta = false;
+            RecipeSyncTransport.onServerScope(client.pipeline().firstContext(), serverScopeFrame(scope));
+            Config.enablePersistentRecipeDelta = true;
+            resume.countDown();
+            require(barrier.get(5, TimeUnit.SECONDS), "worker barrier expired");
+            io.submit(() -> {}).get(10, TimeUnit.SECONDS);
+            server.runPendingTasks();
+            client.runPendingTasks();
+            replaced.runPendingTasks();
+
+            boolean staleOutbound = outbound.outboundRecipeBase() != null;
+            boolean staleInbound = inbound.inboundRecipeBase() != null;
+            boolean staleRetired = retired.outboundRecipeBase() != null;
+            require(!staleDisabled && !staleOutbound && !staleInbound && !staleRetired,
+                    "late recipe results: disabled=" + staleDisabled + ", outbound=" + staleOutbound
+                            + ", inbound=" + staleInbound + ", retired=" + staleRetired);
+
+            RecipeSyncTransport.onClientBaseAdvertisement(context, clientBaseFrame(hash, "disabled", current));
+            require(outbound.isOutboundRecipeNegotiated(), "another server scope must not disable negotiation");
+            RecipeSyncTransport.onClientBaseAdvertisement(context, clientBaseFrame(scope, "disabled", current));
+            require(!outbound.isOutboundRecipeNegotiated(), "current disabled advertisement must be honored");
+            RecipeSyncTransport.onClientBaseAdvertisement(context, clientBaseFrame(scope, advertised));
+            require(!outbound.isOutboundRecipeNegotiated(), "retired advertisement must not re-enable negotiation");
+
+            ChannelTransportStateManager.clearSession(replaced, "test-late-ready");
+            RecipeSyncTransport.onRecipeBaseReady(replaced.pipeline().firstContext(), readyFrame(scope, hash));
+            require(ChannelTransportStateManager.existingSession(replaced) == null,
+                    "late READY must not create a transport session");
+        } finally {
+            Config.enablePersistentRecipeDelta = true;
+            resume.countDown();
+            server.finishAndReleaseAll();
+            client.finishAndReleaseAll();
+            replaced.finishAndReleaseAll();
+        }
     }
 
     private static void verifyNegotiationGate(ClientboundUpdateRecipesPacket packet) {
@@ -252,6 +396,10 @@ public final class RecipeSyncTransportLifecycleRegressionMain {
     }
 
     private static ChunkHotspotFrame clientBaseFrame(String scopeHash, String recipeHashes) {
+        return clientBaseFrame(scopeHash, recipeHashes, 1L);
+    }
+
+    private static ChunkHotspotFrame clientBaseFrame(String scopeHash, String recipeHashes, long generation) {
         return new ChunkHotspotFrame(
                 ChunkHotspotFrameCodec.PROTOCOL_VERSION,
                 ChunkHotspotFrameOp.CLIENT_RECIPE_BASE,
@@ -263,7 +411,7 @@ public final class RecipeSyncTransportLifecycleRegressionMain {
                 ChunkLaneKind.FULL,
                 ChunkPacketCoordinate.unknown(),
                 0,
-                1L,
+                generation,
                 0L,
                 scopeHash,
                 recipeHashes,

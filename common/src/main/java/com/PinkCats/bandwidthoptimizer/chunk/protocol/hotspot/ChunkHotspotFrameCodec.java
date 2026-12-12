@@ -8,11 +8,50 @@ import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 
+import static com.PinkCats.bandwidthoptimizer.channel.algorithm.ExactEncoding.varIntSize;
+
 public final class ChunkHotspotFrameCodec {
 
     public static final int PROTOCOL_VERSION = 1;
 
     private ChunkHotspotFrameCodec() {
+    }
+
+    /** Same layout as encodeFrame, without materializing a candidate just to measure it. */
+    public static int encodedSize(ChunkHotspotFrame frame) {
+        if (frame == null) {
+            throw new IllegalArgumentException("ChunkHotspotFrame must not be null");
+        }
+        // Preserve the loader's writeUtf rejection for overlong strings.
+        if (frame.protocolName() == null || frame.packetClassName() == null
+                || requiresNativeUtfCheck(frame.protocolName()) || requiresNativeUtfCheck(frame.packetClassName())
+                || requiresNativeUtfCheck(frame.baseSnapshotHash()) || requiresNativeUtfCheck(frame.payloadHash())
+                || requiresNativeUtfCheck(frame.reason())) {
+            return encodeFrame(frame).length;
+        }
+        ChunkPacketCoordinate coordinate = frame.coordinate();
+        int coordinateBytes = 1;
+        if (coordinate != null && coordinate.present()) {
+            coordinateBytes += varIntSize(coordinate.chunkX()) + varIntSize(coordinate.chunkZ());
+        }
+        return varIntSize(frame.protocolVersion()) + utfSize(frame.operation().logName())
+                + 2 * Long.BYTES
+                + utfSize(frame.protocolName()) + utfSize(frame.packetClassName())
+                + utfSize(frame.hotspotKind().logName()) + utfSize(frame.laneKind().logName())
+                + coordinateBytes + varIntSize(Math.max(frame.originalEncodedBytes(), 0))
+                + 2 * Long.BYTES
+                + utfSize(frame.baseSnapshotHash()) + utfSize(frame.payloadHash())
+                + Long.BYTES + utfSize(frame.reason());
+    }
+
+    private static boolean requiresNativeUtfCheck(String value) {
+        // Older versions limit encoded bytes. Each UTF-16 unit costs at most three UTF-8 bytes.
+        return value != null && value.length() > 32767 / 3;
+    }
+
+    private static int utfSize(String value) {
+        int bytes = value == null ? 0 : ByteBufUtil.utf8Bytes(value);
+        return varIntSize(bytes) + bytes;
     }
 
     // Encode chunk frame

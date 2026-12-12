@@ -56,21 +56,15 @@ final class ChunkNackRecovery {
         ChunkPeerStateManager.negativeAcknowledgeOutboundChunk(context, frame);
         ChunkWatchBoundaryReusePendingStore.PendingFullReplay pendingReplay =
                 ChunkWatchBoundaryReusePendingStore.takePendingFull(context.channel(), frame);
-        if (pendingReplay != null
-                && ChunkTransportControlFrameSender.sendReplayFullFrame(
-                context.channel(),
-                pendingReplay.probeFrame(),
-                pendingReplay.copyOriginalPacketBytes(),
-                resolveRecoverableFallbackFullReason(frame)
-        )) {
-            ChunkLoadDelayProbe.logServerNackRecovery(
-                    context,
-                    frame,
-                    true,
-                    pendingReplay.copyOriginalPacketBytes().length,
-                    resolveRecoverableFallbackFullReason(frame)
-            );
-            return true;
+        if (pendingReplay != null) {
+            byte[] replayBytes = pendingReplay.copyOriginalPacketBytes();
+            String reason = resolveRecoverableFallbackFullReason(frame);
+            if (ChunkTransportControlFrameSender.sendReplayFullFrame(
+                    context.channel(), pendingReplay.probeFrame(), replayBytes, reason
+            )) {
+                ChunkLoadDelayProbe.logServerNackRecovery(context, frame, true, replayBytes.length, reason);
+                return true;
+            }
         }
 
         ChunkTransportControlFrameSender.sendInvalidate(

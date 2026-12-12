@@ -35,6 +35,7 @@ public final class ChannelTransportSession implements AutoCloseable {
     private RecipeBase outboundRecipeCandidate;
     private final List<RecipeBase> inboundRecipeBases = new ArrayList<>();
     private boolean outboundRecipeNegotiated;
+    private long inboundRecipeEpoch;
 
     public ChannelTransportSession() {
         if (this.algorithm instanceof KineticStreaming streamingAlgorithm) {
@@ -484,7 +485,13 @@ public final class ChannelTransportSession implements AutoCloseable {
         addRecipeBase(this.inboundRecipeBases, RecipeBase.create(scopeHash, recipeHash, semanticHash, packetBytes));
     }
 
+    public synchronized long inboundRecipeEpoch() {
+        return this.inboundRecipeEpoch;
+    }
+
     public synchronized void clearInboundRecipeBase() {
+        // A backend can reuse the wire generation on the same client connection.
+        this.inboundRecipeEpoch++;
         this.inboundRecipeBases.clear();
     }
 
@@ -501,7 +508,7 @@ public final class ChannelTransportSession implements AutoCloseable {
         this.outboundRecipeScopeHash = "";
         this.outboundRecipeReferences.clear();
         this.outboundRecipeCandidate = null;
-        this.inboundRecipeBases.clear();
+        clearInboundRecipeBase();
         this.outboundRecipeNegotiated = false;
     }
 

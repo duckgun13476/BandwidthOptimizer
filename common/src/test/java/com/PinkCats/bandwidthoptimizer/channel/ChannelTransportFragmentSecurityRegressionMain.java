@@ -97,7 +97,8 @@ public final class ChannelTransportFragmentSecurityRegressionMain {
         List<ChannelTransportFragmentReassembler> reassemblers = new ArrayList<>();
         byte[] body = new byte[1024 * 1024];
         try {
-            for (int index = 0; index < 64; index++) {
+            // Hold 128 one-MiB fragments at the process limit before testing the next byte.
+            for (int index = 0; index < 128; index++) {
                 ChannelTransportFragmentReassembler reassembler = new ChannelTransportFragmentReassembler();
                 reassemblers.add(reassembler);
                 reassembler.accept(fragment(index, 0, 17, 17 * 1024 * 1024, 0, body));
