@@ -44,8 +44,6 @@ public class Config {
         BUILDER.comment("Debug Settings").push("debug");
 
         DEBUG_ANALYSIS = BUILDER
-                .comment("")
-                .comment("--------------------------------------------------------------------------")
                 .comment("Enable lightweight analysis outputs, such as packet rank, transport report, bypass rank, and telemetry dumps.")
                 .define("debug_analysis", false);
 
@@ -54,7 +52,7 @@ public class Config {
         BUILDER.comment("Proxy Compatibility").push("proxy");
 
         ADDITIONAL_PROXY_CONTROL_CHANNELS = BUILDER
-                .comment("Additional exact proxy plugin-message channels that bypass BO transport wrapping.")
+                .comment("Exact proxy channel IDs that bypass BO wrapping, e.g. example:sync. Reload with /bo reload.")
                 .defineListAllowEmpty(List.of("additional_control_channels"), List::of, value -> value instanceof String);
 
         BUILDER.pop();
@@ -62,8 +60,6 @@ public class Config {
         BUILDER.comment("PLAY Batch Optimizer Settings").push("play-batch");
 
         ENABLE_BATCH_TEMPLATE_DICTIONARY = BUILDER
-                .comment("")
-                .comment("--------------------------------------------------------------------------")
                 .comment("Enable PLAY mapping. Match both endpoints and reconnect after changing this setting.")
                 .define("enable_batch_template_dictionary", true);
 
@@ -80,42 +76,30 @@ public class Config {
                 .define("cross_frame_enabled", true);
 
         BATCH_STREAMING_ZSTD_LEVEL = BUILDER
-                .comment("")
-                .comment("--------------------------------------------------------------------------")
-                .comment("Compression level used by streaming zstd in the default template_dictionary_streaming_zstd PLAY optimizer.")
+                .comment("Zstd level for new sessions. Higher levels can cost more CPU.")
                 .defineInRange("batch_streaming_zstd_level", 4, 1, 20);
 
         BUILDER.pop();
 
-        BUILDER.comment("Template Dictionary Settings").push("template-dictionary");
+        BUILDER.comment("Template Dictionary Settings. Match both ends and reconnect after changes.").push("template-dictionary");
 
         BATCH_TEMPLATE_DICTIONARY_MAX_PACKET_BYTES = BUILDER
-                .comment("")
-                .comment("--------------------------------------------------------------------------")
                 .comment("Maximum payload size eligible for template mapping.")
                 .defineInRange("batch_template_dictionary_max_packet_bytes", 4096, 1, ChannelTransportPayloadLimits.MAX_SINGLE_PACKET_BYTES);
 
         BATCH_TEMPLATE_DICTIONARY_MAX_ENTRIES = BUILDER
-                .comment("")
-                .comment("--------------------------------------------------------------------------")
                 .comment("Maximum number of synchronized exact/template mappings kept by the template batch algorithm.")
                 .defineInRange("batch_template_dictionary_max_entries", 8192, 1, 8192);
 
         BATCH_TEMPLATE_DICTIONARY_MAX_PAYLOAD_BYTES = BUILDER
-                .comment("")
-                .comment("--------------------------------------------------------------------------")
                 .comment("Maximum total literal/template bytes kept by the template batch algorithm.")
                 .defineInRange("batch_template_dictionary_max_payload_bytes", 2097152, 1, ChannelTransportPayloadLimits.MAX_BATCH_PAYLOAD_BYTES);
 
         BATCH_TEMPLATE_DICTIONARY_MAX_DIFF_RUNS = BUILDER
-                .comment("")
-                .comment("--------------------------------------------------------------------------")
                 .comment("Maximum number of changed byte runs allowed when creating a reusable template.")
                 .defineInRange("batch_template_dictionary_max_diff_runs", 8, 1, 128);
 
         BATCH_TEMPLATE_DICTIONARY_MAX_CHANGED_BYTES = BUILDER
-                .comment("")
-                .comment("--------------------------------------------------------------------------")
                 .comment("Maximum total changed bytes allowed when creating a reusable template.")
                 .defineInRange("batch_template_dictionary_max_changed_bytes", 128, 1, Integer.MAX_VALUE);
 

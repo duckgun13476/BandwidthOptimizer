@@ -50,7 +50,10 @@ public final class PlaySettingsRegressionMain {
                     """;
             Files.writeString(file, custom);
             PlaySettings.loadFabric(file);
-            require(Files.readString(file).equals(custom), "user file changed");
+            String upgraded = Files.readString(file);
+            require(upgraded.contains("# Enable extra packet rankings"), "missing help for existing keys");
+            require(upgraded.lines().filter(line -> !line.startsWith("#")).toList().equals(custom.lines().toList()),
+                    "changed existing settings or inline comments");
             require(DebugRuntimeConfig.isAnalysisEnabled(), "analysis");
             require(!ChannelTransportLayerRuntimeConfig.isMappingEnabled(), "mapping");
             require(!RecipeSyncRuntimeConfig.isEnabled(), "recipes");
@@ -75,6 +78,7 @@ public final class PlaySettingsRegressionMain {
             require(newConnectionStreams() && Config.batchStreamingZstdLevel == 4, "legacy and invalid values");
             ProxyControlChannelRegistry.reload();
             require(!ProxyControlChannelRegistry.contains("example:sync"), "removed proxy channel");
+            verifyFabricUpgrade(file);
             System.out.println("PLAY configuration regression passed.");
         } finally {
             live.finishAndReleaseAll();
@@ -83,6 +87,34 @@ public final class PlaySettingsRegressionMain {
             Files.deleteIfExists(file);
             Files.deleteIfExists(dir);
         }
+    }
+
+    private static void verifyFabricUpgrade(Path file) throws Exception {
+        String list = "additional_control_channels = [\r\n    \"example:sync\", # keep\r\n]";
+        String legacy = "# local notes\r\n[proxy]\r\n" + list
+                + "\r\n[streaming-zstd]\r\n# custom\r\ncross_frame_enabled=false # keep\r\n"
+                + "[other]\r\ncustom = 5";
+        Files.writeString(file, legacy);
+        PlaySettings.loadFabric(file);
+        String upgraded = Files.readString(file);
+        require(upgraded.contains("# local notes") && upgraded.contains("# custom")
+                && upgraded.contains("cross_frame_enabled=false # keep") && upgraded.contains(list)
+                && upgraded.contains("[other]\r\ncustom = 5"), "preserve custom settings");
+        require(upgraded.contains("batch_streaming_zstd_level = 4")
+                && upgraded.contains("persistent_recipe_delta_enabled = true")
+                && upgraded.contains("# False still compresses individual frames.")
+                && !upgraded.replace("\r\n", "").contains("\n"), "fill missing keys and comments");
+        ProxyControlChannelRegistry.reload();
+        require(!Config.crossFrameEnabled && ProxyControlChannelRegistry.contains("example:sync"), "upgrade values");
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(1234567890000L));
+        var timestamp = Files.getLastModifiedTime(file);
+        PlaySettings.loadFabric(file);
+        require(Files.readString(file).equals(upgraded) && Files.getLastModifiedTime(file).equals(timestamp),
+                "second load must not rewrite the file");
+        String incomplete = "[proxy]\nadditional_control_channels = [\n";
+        Files.writeString(file, incomplete);
+        PlaySettings.loadFabric(file);
+        require(Files.readString(file).equals(incomplete), "leave incomplete arrays untouched");
     }
 
     private static void verifyFrame(EmbeddedChannel channel, boolean streaming) {

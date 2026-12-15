@@ -23,25 +23,35 @@ record PlaySettings(boolean analysis, boolean mapping, boolean recipes, boolean 
     private static final String DEFAULT_FILE = """
             # Restart after editing. Match PLAY mapping and dictionary limits on both ends.
             [debug]
+            # Enable extra packet rankings and transport telemetry.
             debug_analysis = false
 
             [proxy]
+            # Exact proxy channel IDs that bypass BO wrapping, e.g. ["example:sync"]. Reload with /bo reload.
             additional_control_channels = []
 
             [play-batch]
+            # Use PLAY packet mapping. Match both ends and reconnect after changing it.
             enable_batch_template_dictionary = true
+            # Reuse verified recipe data when both ends negotiate it.
             persistent_recipe_delta_enabled = true
 
             [streaming-zstd]
             # False still compresses individual frames.
             cross_frame_enabled = true
+            # Zstd level for new sessions (1-20). Higher levels can cost more CPU.
             batch_streaming_zstd_level = 4
 
             [template-dictionary]
+            # Largest packet eligible for mapping, in bytes (1-67108864).
             batch_template_dictionary_max_packet_bytes = 4096
+            # Maximum synchronized mappings (1-8192).
             batch_template_dictionary_max_entries = 8192
+            # Budget for stored literals and templates, in bytes (1-68157440).
             batch_template_dictionary_max_payload_bytes = 2097152
+            # Maximum separate runs of changed bytes in a reusable template (1-128).
             batch_template_dictionary_max_diff_runs = 8
+            # Maximum total changed bytes per template (1-2147483647).
             batch_template_dictionary_max_changed_bytes = 128
             """;
 

@@ -61,11 +61,11 @@ public final class BandwidthOptimizerCommand {
     private static int reload(CommandSourceStack source) {
         ProxyControlChannelRegistry.ReloadResult result = ProxyControlChannelRegistry.reload();
         if (!result.success()) {
-            source.sendFailure(ComponentCompat.literal("BO config reload failed; the previous proxy channel list remains active: " + result.detail()));
+            source.sendFailure(ComponentCompat.literal("Proxy channel reload failed. Keeping the previous list. " + result.detail()));
             return 0;
         }
         CommandSourceCompat.sendSuccess(source, ComponentCompat.literal(
-                "BO config reloaded: " + result.additionalChannelCount() + " additional proxy control channel(s)."
+                "Reloaded proxy channels only. Active additional channels: " + result.additionalChannelCount() + "."
         ), false);
         return Command.SINGLE_SUCCESS;
     }

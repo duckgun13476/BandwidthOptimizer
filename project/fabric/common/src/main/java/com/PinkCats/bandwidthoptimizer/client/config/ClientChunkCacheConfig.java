@@ -13,26 +13,21 @@ public final class ClientChunkCacheConfig {
             Config.RuntimeProperty.Client.CHUNK_CACHE_MAX_MEMORY_MB;
     private static final String RECYCLE_TRIGGER_OVERRIDE_PROPERTY =
             Config.RuntimeProperty.Client.CHUNK_CACHE_RECYCLE_TRIGGER_FREE_MB;
-    private static final String PERSISTENT_CACHE_BACKUP_ENABLED_PROPERTY =
-            "bandwidthoptimizer.clientPersistentChunkCacheBackupEnabled";
-    private static final String PERSISTENT_CACHE_BACKUP_INTERVAL_MILLIS_PROPERTY =
-            "bandwidthoptimizer.clientPersistentChunkCacheBackupMillis";
 
     private static final String DEFAULT_FILE = """
+            # Restart the client after editing. All sizes are in MiB.
             [client-chunk-cache]
+            # Estimated RAM budget for BO chunk caches (50-500).
             chunk_cache_max_memory_mb = 110
+            # Evict below this much free cache space (1-128, at most the RAM budget minus 1).
             chunk_cache_recycle_trigger_free_mb = 10
+            # Persistent chunk budget (128-4096). Compaction reclaims evicted space later.
             persistent_cache_max_disk_mb = 256
-            persistent_cache_backup_enabled = true
-            persistent_cache_backup_interval_seconds = 600
             """;
 
     private static volatile int chunkCacheMaxMemoryMb = Config.RuntimeProperty.Client.DEFAULT_CHUNK_CACHE_MAX_MEMORY_MB;
     private static volatile int chunkCacheRecycleTriggerFreeMb =
             Config.RuntimeProperty.Client.DEFAULT_CHUNK_CACHE_RECYCLE_TRIGGER_FREE_MB;
-    private static volatile int persistentCacheMaxDiskMb = 256;
-    private static volatile boolean persistentCacheBackupEnabled = true;
-    private static volatile int persistentCacheBackupIntervalSeconds = 600;
 
     private ClientChunkCacheConfig() {}
 
@@ -43,9 +38,7 @@ public final class ClientChunkCacheConfig {
         return new RuntimeConfig(
                 readIntOverride(MAX_MEMORY_OVERRIDE_PROPERTY, settings.number(section + "chunk_cache_max_memory_mb", 110, 50, 500)),
                 readIntOverride(RECYCLE_TRIGGER_OVERRIDE_PROPERTY, settings.number(section + "chunk_cache_recycle_trigger_free_mb", 10, 1, 128)),
-                settings.number(section + "persistent_cache_max_disk_mb", 256, 128, 4096),
-                settings.flag(section + "persistent_cache_backup_enabled", true),
-                settings.number(section + "persistent_cache_backup_interval_seconds", 600, 1, 3600)
+                settings.number(section + "persistent_cache_max_disk_mb", 256, 128, 4096)
         );
     }
 
@@ -63,28 +56,15 @@ public final class ClientChunkCacheConfig {
         int safePersistentCacheMaxDiskMb = runtimeConfig == null ? 256 : runtimeConfig.persistentCacheMaxDiskMb();
         safePersistentCacheMaxDiskMb = Math.max(128, Math.min(4096, safePersistentCacheMaxDiskMb));
 
-        boolean safePersistentBackupEnabled = runtimeConfig == null || runtimeConfig.persistentCacheBackupEnabled();
-        int safePersistentBackupIntervalSeconds = runtimeConfig == null ? 600 : runtimeConfig.persistentCacheBackupIntervalSeconds();
-        safePersistentBackupIntervalSeconds = Math.max(1, Math.min(3600, safePersistentBackupIntervalSeconds));
-
         chunkCacheMaxMemoryMb = safeMaxMemoryMb;
         chunkCacheRecycleTriggerFreeMb = safeRecycleTriggerFreeMb;
-        persistentCacheMaxDiskMb = safePersistentCacheMaxDiskMb;
-        persistentCacheBackupEnabled = safePersistentBackupEnabled;
-        persistentCacheBackupIntervalSeconds = safePersistentBackupIntervalSeconds;
-        ChunkPersistentClientCache.configurePersistentCacheMaxDiskBytes((long) persistentCacheMaxDiskMb * BYTES_PER_MB);
-        System.setProperty(PERSISTENT_CACHE_BACKUP_ENABLED_PROPERTY, Boolean.toString(persistentCacheBackupEnabled));
-        System.setProperty(
-                PERSISTENT_CACHE_BACKUP_INTERVAL_MILLIS_PROPERTY,
-                Long.toString((long) persistentCacheBackupIntervalSeconds * 1000L)
-        );
+        ChunkPersistentClientCache.configurePersistentCacheMaxDiskBytes((long) safePersistentCacheMaxDiskMb * BYTES_PER_MB);
 
         Bandwidthoptimizer.LOGGER.info(
-                "[ChunkCache][Config] maxMemoryMb={}, recycleTriggerFreeMb={}, persistentBackupEnabled={}, persistentBackupIntervalSeconds={}, maxOverride={}, recycleOverride={}",
+                "[ChunkCache][Config] maxMemoryMb={}, recycleTriggerFreeMb={}, configuredDiskMb={}, maxOverride={}, recycleOverride={}",
                 chunkCacheMaxMemoryMb,
                 chunkCacheRecycleTriggerFreeMb,
-                persistentCacheBackupEnabled,
-                persistentCacheBackupIntervalSeconds,
+                safePersistentCacheMaxDiskMb,
                 hasMaxMemoryOverride,
                 hasRecycleTriggerOverride
         );
@@ -111,9 +91,7 @@ public final class ClientChunkCacheConfig {
     public record RuntimeConfig(
             int chunkCacheMaxMemoryMb,
             int chunkCacheRecycleTriggerFreeMb,
-            int persistentCacheMaxDiskMb,
-            boolean persistentCacheBackupEnabled,
-            int persistentCacheBackupIntervalSeconds
+            int persistentCacheMaxDiskMb
     ) {
     }
 

@@ -61,8 +61,6 @@ public final class ChunkPersistentClientCache {
     private static final String MANIFEST_REFRESH_QUIET_MILLIS_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheManifestRefreshQuietMillis";
     private static final String ZIP_LEVEL_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheZipLevel";
     private static final String CHECKPOINT_INTERVAL_MILLIS_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheCheckpointMillis";
-    private static final String BACKUP_ENABLED_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheBackupEnabled";
-    private static final String BACKUP_INTERVAL_MILLIS_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheBackupMillis";
     private static final String MAX_PENDING_STORE_TASKS_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheMaxPendingStores";
     private static final String MAX_PENDING_STORE_BYTES_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheMaxPendingStoreBytes";
     private static final String READY_CACHE_BYTES_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheReadyBytes";
@@ -78,8 +76,6 @@ public final class ChunkPersistentClientCache {
     private static final long DEFAULT_MANIFEST_REFRESH_QUIET_MILLIS = 8_000L;
     private static final int DEFAULT_ZIP_LEVEL = 2;
     private static final long DEFAULT_CHECKPOINT_INTERVAL_MILLIS = 900_000L;
-    private static final boolean DEFAULT_BACKUP_ENABLED = true;
-    private static final long DEFAULT_BACKUP_INTERVAL_MILLIS = 600_000L;
     private static final int DEFAULT_MAX_PENDING_STORE_TASKS = 2048;
     private static final long DEFAULT_MAX_PENDING_STORE_BYTES = 64L * 1024L * 1024L;
     private static final long DEFAULT_READY_CACHE_BYTES = 96L * 1024L * 1024L;
@@ -145,7 +141,6 @@ public final class ChunkPersistentClientCache {
     private static long activeScopeGeneration;
     private static boolean preloadStarted;
     private static boolean checkpointLoopStarted;
-    private static boolean backupLoopStarted;
     private static boolean manifestRefreshLoopStarted;
     private static boolean shutdownHookInstalled;
     private static boolean flushQueued;
@@ -1446,14 +1441,6 @@ public final class ChunkPersistentClientCache {
         );
     }
 
-    private static void startBackupLoopIfNeeded() {
-        if (backupLoopStarted) {
-            return;
-        }
-        backupLoopStarted = true;
-        scheduleNextBackup(backupIntervalMillis());
-    }
-
     private static void startManifestRefreshLoopIfNeeded() {
         if (manifestRefreshLoopStarted) {
             return;
@@ -1528,64 +1515,6 @@ public final class ChunkPersistentClientCache {
                 serverScopeHash,
                 generation
         );
-    }
-
-    private static void scheduleNextBackup(long delayMillis) {
-        scheduleIo(
-                "periodic-backup",
-                () -> {
-                    try {
-                        backupNow("periodic_backup");
-                    } finally {
-                        scheduleNextBackup(backupIntervalMillis());
-                    }
-                },
-                Math.max(delayMillis, 1_000L),
-                TimeUnit.MILLISECONDS
-        );
-    }
-
-    private static void backupNow(String reason) {
-        if (!isBackupEnabled()) {
-            return;
-        }
-        flushNow("backup_before_copy");
-        Path sourcePath = cacheFile();
-        if (!Files.isRegularFile(sourcePath)) {
-            return;
-        }
-
-        Path targetPath = backupFile();
-        Path tempPath = targetPath.resolveSibling(targetPath.getFileName() + ".tmp");
-        try {
-            long startedAtMillis = System.currentTimeMillis();
-            Files.createDirectories(targetPath.getParent());
-            Files.copy(sourcePath, tempPath, StandardCopyOption.REPLACE_EXISTING);
-            moveReplacing(tempPath, targetPath);
-            if (shouldLogCacheDiagnose()) {
-                Bandwidthoptimizer.LOGGER.info(
-                        "[ChunkPersistentCache][Backup] cacheFile={}, backupFile={}, bytes={}, millis={}, reason={}",
-                        sourcePath,
-                        targetPath,
-                        Files.size(targetPath),
-                        System.currentTimeMillis() - startedAtMillis,
-                        safeText(reason, "periodic_backup")
-                );
-            }
-        } catch (IOException exception) {
-            try {
-                Files.deleteIfExists(tempPath);
-            } catch (IOException ignored) {
-            }
-            if (shouldLogCacheDiagnose()) {
-                Bandwidthoptimizer.LOGGER.warn(
-                        "[ChunkPersistentCache][Backup][Fail] cacheFile={}, backupFile={}, reason={}",
-                        sourcePath,
-                        targetPath,
-                        exception.toString()
-                );
-            }
-        }
     }
 
     private static ZipCacheSnapshot cachedZipCacheSnapshot() throws IOException {
@@ -2508,14 +2437,6 @@ public final class ChunkPersistentClientCache {
                 readLongProperty(MANIFEST_REFRESH_QUIET_MILLIS_PROPERTY, DEFAULT_MANIFEST_REFRESH_QUIET_MILLIS),
                 0L
         );
-    }
-
-    private static boolean isBackupEnabled() {
-        return Boolean.parseBoolean(System.getProperty(BACKUP_ENABLED_PROPERTY, Boolean.toString(DEFAULT_BACKUP_ENABLED)));
-    }
-
-    private static long backupIntervalMillis() {
-        return Math.max(readLongProperty(BACKUP_INTERVAL_MILLIS_PROPERTY, DEFAULT_BACKUP_INTERVAL_MILLIS), 1_000L);
     }
 
     private static int maxPendingStoreTasks() {
