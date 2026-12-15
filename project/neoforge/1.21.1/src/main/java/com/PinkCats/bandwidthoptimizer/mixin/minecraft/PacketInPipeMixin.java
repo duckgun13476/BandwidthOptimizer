@@ -4,6 +4,7 @@ import com.PinkCats.bandwidthoptimizer.channel.access.PacketDecoderFlowAccess;
 import com.PinkCats.bandwidthoptimizer.channel.access.PacketDecoderProtocolInfoAccess;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCaptureHooks;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportHooks;
+import com.PinkCats.bandwidthoptimizer.channel.PlayReconfigurationTransportBoundary;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCapturedFrame;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelTransportTelemetry;
 import com.PinkCats.bandwidthoptimizer.chunk.classify.ChunkInboundObservationService;
@@ -78,6 +79,12 @@ public abstract class PacketInPipeMixin<T extends PacketListener> implements Pac
 
     @Inject(method = "decode", at = @At("RETURN"))
     private void bandwidthoptimizer$finishDecodeFrame(ChannelHandlerContext context, ByteBuf in, List<Object> out, CallbackInfo ci) throws Exception {
+        for (int index = this.bandwidthoptimizer$outputSizeBeforeDecode; index < out.size(); index++) {
+            if (PlayReconfigurationTransportBoundary.isAcknowledgement(out.get(index))) {
+                PlayReconfigurationTransportBoundary.acknowledge(context.channel());
+                break;
+            }
+        }
         com.PinkCats.bandwidthoptimizer.networkprobe.NetworkProbePackets.consume(context, out, this.bandwidthoptimizer$outputSizeBeforeDecode);
         ConnectionInternetProbeGuard.markMinecraftPacketDecoded(context);
         if (ChannelTransportHooks.expandDecodedTransportCarrierPackets(

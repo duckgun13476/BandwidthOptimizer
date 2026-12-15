@@ -571,6 +571,13 @@ public final class ChunkTransportControlFrameSender {
             return false;
         }
 
+        // The outbound encoder can enter CONFIGURATION before queued PLAY work runs.
+        ChannelHandlerContext encoderContext = channel.pipeline().context("encoder");
+        PacketFlow outboundPacketFlow = resolveOutboundPacketFlow(encoderContext);
+        if (outboundPacketFlow == null) {
+            return false;
+        }
+
         byte[] safePayloadBytes = payloadBytes == null ? new byte[0] : payloadBytes.clone();
         if (ChannelTransportStreamingEpochGate.deferTaskIfClosed(
                 channel,
@@ -578,11 +585,6 @@ public final class ChunkTransportControlFrameSender {
                 () -> sendEnvelopeFrame(channel, frame, safePayloadBytes, logicalPacketBytes, fatalOnFailure)
         )) {
             return true;
-        }
-
-        ChannelHandlerContext encoderContext = channel.pipeline().context("encoder");
-        if (encoderContext == null) {
-            return false;
         }
 
         try {
@@ -619,11 +621,6 @@ public final class ChunkTransportControlFrameSender {
                     wrappedFrame == null ? "wrapped=false" : "wrapped=true"
             );
             if (wrappedFrame == null) {
-                return false;
-            }
-
-            PacketFlow outboundPacketFlow = resolveOutboundPacketFlow(encoderContext);
-            if (outboundPacketFlow == null) {
                 return false;
             }
 
@@ -713,7 +710,9 @@ public final class ChunkTransportControlFrameSender {
     }
 
     private static PacketFlow resolveOutboundPacketFlow(ChannelHandlerContext encoderContext) {
-        if (encoderContext == null || !(encoderContext.handler() instanceof PacketEncoderFlowAccess flowAccess)) {
+        if (encoderContext == null
+                || !(encoderContext.handler() instanceof PacketEncoderFlowAccess flowAccess)
+                || !flowAccess.bandwidthoptimizer$canEncodePlayPayload()) {
             return null;
         }
         return flowAccess.bandwidthoptimizer$getPacketFlow();

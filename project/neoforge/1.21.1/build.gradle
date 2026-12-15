@@ -996,3 +996,11 @@ tasks.register('runWatutFrameReuseRegression', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.PinkCats.bandwidthoptimizer.integration.watut.WatutFrameReuseRegressionMain'
 }
+
+tasks.register('runPlayReconfigurationRegression', JavaExec) {
+    group = 'verification'
+    description = 'Verifies fresh compression dictionaries after PLAY reconfiguration.'
+    dependsOn(tasks.named('testClasses'))
+    classpath = files(sourceSets.test.output, sourceSets.main.runtimeClasspath, sourceSets.test.runtimeClasspath)
+    mainClass = 'com.PinkCats.bandwidthoptimizer.test.PlayReconfigurationRegressionMain'
+}

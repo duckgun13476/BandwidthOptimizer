@@ -1,7 +1,9 @@
 package com.PinkCats.bandwidthoptimizer.mixin.minecraft;
 
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCaptureHooks;
+import com.PinkCats.bandwidthoptimizer.channel.ChannelTrafficAccounting;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportHooks;
+import com.PinkCats.bandwidthoptimizer.channel.PlayReconfigurationTransportBoundary;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportStreamingEpochGate;
 import com.PinkCats.bandwidthoptimizer.channel.packet.ClientboundCommandTreeDeduplicator;
 import com.PinkCats.bandwidthoptimizer.channel.access.PacketEncoderFlowAccess;
@@ -17,6 +19,7 @@ import com.PinkCats.bandwidthoptimizer.server.stat.VanillaCompressionEstimator;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.channel.ChannelHandlerContext;
+import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.PacketEncoder;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.ProtocolInfo;
@@ -51,6 +54,11 @@ public abstract class PacketOutPipeMixin<T extends PacketListener> implements Pa
     }
 
     @Override
+    public boolean bandwidthoptimizer$canEncodePlayPayload() {
+        return this.protocolInfo.id() == ConnectionProtocol.PLAY;
+    }
+
+    @Override
     public ProtocolInfo<? extends PacketListener> bandwidthoptimizer$getProtocolInfo() {
         return this.protocolInfo;
     }
@@ -58,6 +66,9 @@ public abstract class PacketOutPipeMixin<T extends PacketListener> implements Pa
     @Inject(method = "encode*", at = @At("HEAD"), cancellable = true)
     private void bandwidthoptimizer$rememberWriterIndex(ChannelHandlerContext context, Packet<T> packet, ByteBuf out, CallbackInfo ci) {
 
+        if (PlayReconfigurationTransportBoundary.isProtocolTransition(packet)) {
+            PlayReconfigurationTransportBoundary.beforeOutboundTransition(context);
+        }
         byte[] recipeReplay = com.PinkCats.bandwidthoptimizer.recipe.RecipeSyncNegotiationGate.replayBytes(context, packet);
         if (recipeReplay != null) {
             this.bandwidthoptimizer$writerIndexBefore = out.writerIndex();
@@ -76,6 +87,22 @@ public abstract class PacketOutPipeMixin<T extends PacketListener> implements Pa
 
     @Inject(method = "encode*", at = @At("RETURN"))
     private void bandwidthoptimizer$captureAndMaybeWrap(ChannelHandlerContext context, Packet<T> packet, ByteBuf out, CallbackInfo ci) {
+        if (PlayReconfigurationTransportBoundary.isProtocolTransition(packet)) {
+            // Vanilla's decoder must see the terminal packet itself to switch protocols.
+            if (PlayReconfigurationTransportBoundary.isAcknowledgement(packet)) {
+                PlayReconfigurationTransportBoundary.acknowledge(context.channel());
+            }
+            ChannelCaptureHooks.captureOutboundEncodedPacket(context, packet, out, this.bandwidthoptimizer$writerIndexBefore);
+            int encodedBytes = out.writerIndex() - this.bandwidthoptimizer$writerIndexBefore;
+            ChannelTransportHooks.recordCommittedOutboundPacketStream(context, packet,
+                    ByteBufUtil.getBytes(out, this.bandwidthoptimizer$writerIndexBefore, encodedBytes, false));
+            ChannelTrafficAccounting.recordBypass(context, this.protocolInfo.id().id(), encodedBytes, 1);
+            ChannelBandwidthStats stats = ServerBandwidthStatsRegistry.getOrCreate(context);
+            if (stats != null) {
+                stats.recordOutboundRawEncoded(encodedBytes);
+            }
+            return;
+        }
         if (com.PinkCats.bandwidthoptimizer.networkprobe.NetworkProbePackets.isProbe(packet)) return;
         if (ChannelTransportHooks.isInternalTransportCarrierPacket(packet)) {
             com.PinkCats.bandwidthoptimizer.channel.ChannelOutboundBurstWarning.recordWireFrame(context, this.protocolInfo.flow(), out.writerIndex() - this.bandwidthoptimizer$writerIndexBefore, true);
