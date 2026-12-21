@@ -176,9 +176,25 @@ so upgrades ignore it. You can remove that key and the obsolete one-shot Zstd,
 reference deduplication, SHA-256 dictionary, asynchronous encoding and periodic
 statistics logging options from older files.
 
-Fabric clients read `[client-chunk-cache]` in `config/bandwidthoptimizer-client.toml`.
+Fabric and NeoForge 1.21.1 clients read `[client-chunk-cache]` in `config/bandwidthoptimizer-client.toml`.
 The default memory budget is 110 MiB. Recycling starts when less than 10 MiB
-remains. The disk budget defaults to 256 MiB, with backups enabled every 600 seconds.
+remains. The disk budget defaults to 256 MiB. The periodic cache backup switch
+and interval have been removed.
+
+### Upgrading configuration on NeoForge 1.21.1
+
+Starting with BO 5.11.36.178, keep your existing configuration on both the
+client and server. At startup, BO puts sections and keys in
+`bandwidthoptimizer-common.toml` in the same order as a fresh installation,
+with `[debug]` last. It preserves valid settings that are still supported
+and skips sorting when the order already matches. If you rearrange entries
+manually, the next startup restores the default order.
+
+When upgrading from 5.10.35.170, NeoForge backs up TOML files that need
+correction, removes obsolete options and fills in missing keys. You may see
+`is not correct. Correcting` on the first startup. Look for the original
+configuration in the same directory, for example in
+`bandwidthoptimizer-common-1.toml.bak`. Chat encryption remains off by default.
 
 ### Optional chat encryption on NeoForge 1.21.1
 

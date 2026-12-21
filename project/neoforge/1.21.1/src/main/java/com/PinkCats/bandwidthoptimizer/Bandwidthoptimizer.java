@@ -19,12 +19,15 @@ import com.PinkCats.bandwidthoptimizer.report.ChannelTransportPacketRankCaptureM
 import com.PinkCats.bandwidthoptimizer.server.stat.ServerBandwidthStatsNetworkChannel;
 import com.mojang.logging.LogUtils;
 import com.pinkcats.torque.layer.TorqueLayer;
+import com.electronwill.nightconfig.core.CommentedConfig;
+import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
@@ -77,8 +80,44 @@ public class Bandwidthoptimizer {
         ChatEncryption.register(modEventBus);
         NeoForge.EVENT_BUS.register(this);
         modEventBus.addListener(this::commonSetup);
-        modContainer.registerConfig(ModConfig.Type.COMMON, Config.buildSpec(ChatEncryption::defineConfig));
+        var commonSpec = Config.buildSpec(ChatEncryption::defineConfig);
+        modContainer.registerConfig(ModConfig.Type.COMMON, commonSpec);
+        modEventBus.addListener((ModConfigEvent.Loading event) -> {
+            var config = event.getConfig();
+            if (config.getSpec() != commonSpec) {
+                return;
+            }
+            // NeoForge has already corrected obsolete keys and backed up the original file.
+            var loaded = config.getLoadedConfig();
+            if (restoreConfigOrder(loaded.config(), commonSpec.getSpec())) {
+                loaded.save();
+            }
+        });
         modContainer.registerConfig(ModConfig.Type.CLIENT, ClientChunkCacheConfig.SPEC);
+    }
+
+    private static boolean restoreConfigOrder(CommentedConfig config, UnmodifiableConfig spec) {
+        boolean changed = false;
+        for (var entry : spec.entrySet()) {
+            if (entry.getValue() instanceof UnmodifiableConfig section
+                    && config.getRaw(entry.getKey()) instanceof CommentedConfig values) {
+                changed |= restoreConfigOrder(values, section);
+            }
+        }
+        var expected = spec.entrySet().stream().map(UnmodifiableConfig.Entry::getKey).toList();
+        var actual = config.entrySet().stream().map(UnmodifiableConfig.Entry::getKey).toList();
+        if (actual.equals(expected) || actual.size() != expected.size() || !actual.containsAll(expected)) {
+            return changed;
+        }
+        for (String key : expected) {
+            String comment = config.getComment(key);
+            Object value = config.remove(key);
+            config.set(key, value);
+            if (comment != null) {
+                config.setComment(key, comment);
+            }
+        }
+        return true;
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {

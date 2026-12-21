@@ -125,11 +125,6 @@ ext.boReadPrimaryChangelog = {
     return matcher.find() ? matcher.group(1).trim() : text.trim()
 }
 
-ext.boReadFullChangelog = {
-    def changelogFile = new File(boPublishingRepositoryRootDir, 'update/changelog.md')
-    return changelogFile.exists() ? changelogFile.getText('UTF-8') : ''
-}
-
 ext.boReadStringListProperty = { String name, List<String> defaultValue = [] ->
     def value = project.findProperty(name)
     if (value == null) {
@@ -806,7 +801,7 @@ publishMods {
     def modrinthTokenGet = properties?.getProperty('MODRINTH_TOKEN')
 
     file = boReadPublishArtifactFile()
-    changelog = boReadFullChangelog()
+    changelog = boReadPrimaryChangelog()
     String publishVersionType = boReadPublishVersionType()
     type = publishVersionType == 'beta' ? BETA : publishVersionType == 'alpha' ? ALPHA : STABLE
     version = boReadPublishVersionId()

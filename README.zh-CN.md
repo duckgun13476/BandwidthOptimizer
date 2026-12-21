@@ -105,7 +105,13 @@ BandwidthOptimizer 在 Minecraft 或加载器完成数据包编码后观察完�
 
 旧的 `enable_batch_streaming_zstd` 默认值不代表实际运行状态，升级时不会沿用。旧版的单次压缩、引用去重、SHA-256 字典、异步编码和周期统计日志选项均已移除。旧文件中的对应键可删除。
 
-Fabric 客户端在 `config/bandwidthoptimizer-client.toml` 的 `[client-chunk-cache]` 下读取缓存设置。内存预算默认 110 MiB，剩余 10 MiB 时开始回收。磁盘上限默认 256 MiB，备份默认开启，间隔 600 秒。
+Fabric 和 NeoForge 1.21.1 客户端在 `config/bandwidthoptimizer-client.toml` 的 `[client-chunk-cache]` 下读取缓存设置。内存预算默认 110 MiB，剩余不足 10 MiB 时开始回收。磁盘上限默认 256 MiB。旧版的缓存定时备份开关和间隔已移除。
+
+### NeoForge 1.21.1 配置升级
+
+从 BO 5.11.36.178 起，客户端和服务端都可以保留原配置直接升级。启动时，BO 会把 `bandwidthoptimizer-common.toml` 中的分组和组内选项按新安装的顺序排列，保留仍受支持的有效设置，并将 `[debug]` 放在最后。顺序一致时会跳过整理。手动调整顺序后，下次启动会恢复默认排列。
+
+从 5.10.35.170 升级时，NeoForge 会备份需要修正的 TOML 文件、移除废弃选项并补齐缺少的键。首次启动可能出现 `is not correct. Correcting` 提示。原配置的备份位于同一目录，例如 `bandwidthoptimizer-common-1.toml.bak`。聊天加密默认关闭。
 
 ### NeoForge 1.21.1 聊天加密
 
