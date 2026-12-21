@@ -11,12 +11,9 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientChatEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 @EventBusSubscriber(modid = Bandwidthoptimizer.MODID, value = Dist.CLIENT)
 public final class ChatEncryptionFeedback {
-    private static ClientPacketListener notified;
-
     private ChatEncryptionFeedback() {}
 
     static void disconnect(Connection connection, Component reason) {
@@ -36,15 +33,17 @@ public final class ChatEncryptionFeedback {
         }
     }
 
-    @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
-        Minecraft game = Minecraft.getInstance();
-        ClientPacketListener listener = game.getConnection();
-        if (listener == null) {
-            notified = null;
-        } else if (listener != notified && game.player != null && ChatEncryption.authenticated(listener.getConnection())) {
-            game.gui.getChat().addMessage(Component.translatable("chat.bandwidthoptimizer.encrypted"));
-            notified = listener;
+    public static Component status() {
+        ClientPacketListener listener = Minecraft.getInstance().getConnection();
+        if (listener != null) {
+            Connection connection = listener.getConnection();
+            if (ChatEncryption.authenticated(connection)) {
+                return Component.translatable("chat.bandwidthoptimizer.encrypted");
+            }
+            if (ChatEncryption.awaitingAuthentication(connection)) {
+                return Component.translatable("chat.bandwidthoptimizer.authenticating");
+            }
         }
+        return Component.translatable("chat.bandwidthoptimizer.unencrypted");
     }
 }

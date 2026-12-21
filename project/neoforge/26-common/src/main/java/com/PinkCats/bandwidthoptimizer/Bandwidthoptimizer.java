@@ -78,7 +78,7 @@ public class Bandwidthoptimizer {
         PacketClassTraceNetworkChannel.register();
         NeoForge.EVENT_BUS.register(this);
         modEventBus.addListener(this::commonSetup);
-        modContainer.registerConfig(localConfigType(), Config.SPEC, MODID + "-common.toml");
+        modContainer.registerConfig(localConfigType(), Config.buildSpec(builder -> {}), MODID + "-common.toml");
         modContainer.registerConfig(ModConfig.Type.CLIENT, ClientChunkCacheConfig.SPEC);
     }
 

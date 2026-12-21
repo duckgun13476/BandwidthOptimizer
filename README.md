@@ -184,11 +184,13 @@ remains. The disk budget defaults to 256 MiB, with backups enabled every 600 sec
 
 When enabled, all remote players need the same compatible BO build. Everyone installs the same server public key. Each connection negotiates independent chat keys.
 
-1. Set `enabled = true` in the server's `config/bandwidthoptimizer-chat.toml` (off by default) and restart the server.
+1. Set `enabled = true` under `[chat-encryption]` in the server's `config/bandwidthoptimizer-common.toml` (off by default) and restart the server.
 2. The first enabled startup creates `config/bandwidthoptimizer/server-private.key` and `config/bandwidthoptimizer/server-public.key`. **Keep the private key on the server and back it up securely.** Distribute the public key through a trusted modpack or a separate trusted channel. Verify its source on first install and on every replacement.
-3. Players put `server-public.key` in `config/bandwidthoptimizer/` in a dedicated client instance, leave `clientEnabled = true`, and restart the game. This instance requires that identity for all remote connections. Chat displays “[BO] Authenticated. Player chat between you and the server is encrypted.”
+3. Players put `server-public.key` in `config/bandwidthoptimizer/` in a dedicated client instance, leave `clientEnabled = true`, and restart the game. This instance requires that identity for all remote connections.
 
-Messages sent before authentication are blocked. Send them again after confirmation. A missing public key, an identity mismatch or a 15-second authentication timeout disconnects the client. Check the public key and connection with the administrator. Once you confirm the server allows ordinary chat, set `clientEnabled = false` in the client's `config/bandwidthoptimizer-chat.toml` and reconnect. Keep the public key. Server admins can disable encryption with `enabled = false` and a restart.
+Joining is silent. Use `/bo chat status` or `/bandwidthoptimizer chat status` to check the current connection. Messages sent before authentication are blocked. Send them again once authentication completes. A missing public key, an identity mismatch or a 15-second authentication timeout disconnects the client. Check the public key and connection with the administrator. Once you confirm the server allows ordinary chat, set `clientEnabled = false` under `[chat-encryption]` in the client's `config/bandwidthoptimizer-common.toml` and reconnect. Keep the public key. Server admins can disable encryption with `enabled = false` and a restart.
+
+On upgrade, BO imports missing chat settings from the old `bandwidthoptimizer-chat.toml`. Use the common config for subsequent edits.
 
 The server reuses its identity on restart. Restore a matching backup if one file is missing or the pair is inconsistent. To rotate the identity, stop the server, securely move both files aside, restart and distribute the new public key to everyone. When upgrading from the personal-key test build, move `config/bandwidthoptimizer-chat-client.key` aside and install the server public key. The old `players` list is retired. Enabling encryption now covers the whole server.
 

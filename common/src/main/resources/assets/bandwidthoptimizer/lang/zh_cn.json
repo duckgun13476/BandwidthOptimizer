@@ -1,8 +1,10 @@
 {
   "disconnect.bandwidthoptimizer.chat_interrupted": "BO 服务器身份认证中断。请检查服务器公钥和网络连接。",
   "chat.bandwidthoptimizer.pending": "[BO] 消息未发送。请等聊天认证成功后重新发送。",
-  "chat.bandwidthoptimizer.encrypted": "[BO] 认证成功。你与服务器之间的玩家聊天已加密。",
-  "disconnect.bandwidthoptimizer.chat_timeout": "BO 聊天加密未获确认。请向管理员核实。确认无需加密后，可将客户端 bandwidthoptimizer-chat.toml 中的 clientEnabled 设为 false 并重连。",
+  "chat.bandwidthoptimizer.encrypted": "[BO] 玩家聊天已加密，服务器身份已验证。",
+  "chat.bandwidthoptimizer.authenticating": "[BO] 正在验证服务器身份，暂时无法发送玩家聊天。",
+  "chat.bandwidthoptimizer.unencrypted": "[BO] 当前连接未启用 BO 聊天加密。",
+  "disconnect.bandwidthoptimizer.chat_timeout": "BO 聊天加密未获确认。请向管理员核实。确认无需加密后，可将客户端 bandwidthoptimizer-common.toml 的 [chat-encryption] 下的 clientEnabled 设为 false 并重连。",
   "disconnect.bandwidthoptimizer.chat_failed": "BO 服务器身份认证失败。请向服主核实 server-public.key 后再连接。",
   "disconnect.bandwidthoptimizer.chat_encryption_required": "本服要求 BO 聊天加密。请安装兼容版本，将可信的 server-public.key 放入 config/bandwidthoptimizer/，设置 clientEnabled = true 并重启游戏。",
   "command.bandwidthoptimizer.report.saved_file": "服务器报告文件：%s",

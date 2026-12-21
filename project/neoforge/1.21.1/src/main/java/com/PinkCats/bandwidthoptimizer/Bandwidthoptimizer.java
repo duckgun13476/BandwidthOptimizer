@@ -74,10 +74,10 @@ public class Bandwidthoptimizer {
         ServerBoLogExportNetworkChannel.register();
         PacketClassTraceNetworkChannel.setModEventBus(modEventBus);
         PacketClassTraceNetworkChannel.register();
-        ChatEncryption.register(modEventBus, modContainer);
+        ChatEncryption.register(modEventBus);
         NeoForge.EVENT_BUS.register(this);
         modEventBus.addListener(this::commonSetup);
-        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.buildSpec(ChatEncryption::defineConfig));
         modContainer.registerConfig(ModConfig.Type.CLIENT, ClientChunkCacheConfig.SPEC);
     }
 

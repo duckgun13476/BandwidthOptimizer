@@ -25,8 +25,7 @@ import net.minecraft.network.protocol.game.ServerboundChatPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -58,8 +57,11 @@ public final class ChatEncryption {
 
     private ChatEncryption() {}
 
-    public static void register(IEventBus modBus, ModContainer container) {
-        container.registerConfig(ModConfig.Type.COMMON, ChatEncryptionConfig.SPEC, "bandwidthoptimizer-chat.toml");
+    public static void defineConfig(ModConfigSpec.Builder builder) {
+        ChatEncryptionConfig.define(builder);
+    }
+
+    public static void register(IEventBus modBus) {
         modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("1").optional()
                 .playBidirectional(EncryptedChatPayload.TYPE, EncryptedChatPayload.CODEC, (payload, context) -> {}));
         NeoForge.EVENT_BUS.addListener(ChatEncryption::serverStarting);
@@ -163,7 +165,7 @@ public final class ChatEncryption {
             Object packet = output.get(index);
             if (!server && packet instanceof ClientboundLoginPacket && clientKey != null) {
                 // A new backend may reuse the client socket. A protected client still requires a fresh proof.
-                Session next = ChatEncryptionConfig.CLIENT_ENABLED.get() ? new Session() : null;
+                Session next = ChatEncryptionConfig.clientEnabled.get() ? new Session() : null;
                 channel.attr(SESSION).set(next);
                 if (next != null) {
                     channel.eventLoop().schedule(() -> {

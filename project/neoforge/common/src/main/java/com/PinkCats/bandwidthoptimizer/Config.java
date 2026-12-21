@@ -8,12 +8,13 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 @EventBusSubscriber(modid = Bandwidthoptimizer.MODID)
 public class Config {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
-    public static final ModConfigSpec.BooleanValue DEBUG_ANALYSIS;
+    public static ModConfigSpec.BooleanValue DEBUG_ANALYSIS;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> ADDITIONAL_PROXY_CONTROL_CHANNELS;
 
     public static final ModConfigSpec.BooleanValue ENABLE_BATCH_TEMPLATE_DICTIONARY;
@@ -28,7 +29,7 @@ public class Config {
     public static final ModConfigSpec.IntValue BATCH_TEMPLATE_DICTIONARY_MAX_DIFF_RUNS;
     public static final ModConfigSpec.IntValue BATCH_TEMPLATE_DICTIONARY_MAX_CHANGED_BYTES;
 
-    static final ModConfigSpec SPEC;
+    private static ModConfigSpec spec;
 
     public static volatile boolean enableBatchTemplateDictionary = true;
     public static volatile boolean enablePersistentRecipeDelta = true;
@@ -42,14 +43,6 @@ public class Config {
     public static volatile boolean debugAnalysis = false;
 
     static {
-        BUILDER.comment("Debug Settings").push("debug");
-
-        DEBUG_ANALYSIS = BUILDER
-                .comment("Enable lightweight analysis outputs, such as packet rank, transport report, bypass rank, and telemetry dumps.")
-                .define("debug_analysis", false);
-
-        BUILDER.pop();
-
         BUILDER.comment("Proxy Compatibility").push("proxy");
 
         ADDITIONAL_PROXY_CONTROL_CHANNELS = BUILDER
@@ -105,12 +98,23 @@ public class Config {
                 .defineInRange("batch_template_dictionary_max_changed_bytes", 128, 1, Integer.MAX_VALUE);
 
         BUILDER.pop();
+    }
 
-        SPEC = BUILDER.build();
+    static ModConfigSpec buildSpec(Consumer<ModConfigSpec.Builder> versionSettings) {
+        versionSettings.accept(BUILDER);
+
+        BUILDER.comment("Debug Settings").push("debug");
+        DEBUG_ANALYSIS = BUILDER
+                .comment("Enable lightweight analysis outputs, such as packet rank, transport report, bypass rank, and telemetry dumps.")
+                .define("debug_analysis", false);
+        BUILDER.pop();
+
+        spec = BUILDER.build();
+        return spec;
     }
 
     @SubscribeEvent static void onLoad(final ModConfigEvent event) {
-        if (event.getConfig().getSpec() != SPEC) {
+        if (event.getConfig().getSpec() != spec) {
             return;
         }
         new PlaySettings(

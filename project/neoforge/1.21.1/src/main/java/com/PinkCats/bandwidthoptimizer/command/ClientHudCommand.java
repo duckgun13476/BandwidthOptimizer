@@ -1,6 +1,7 @@
 package com.PinkCats.bandwidthoptimizer.command;
 
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
+import com.PinkCats.bandwidthoptimizer.chat.ChatEncryptionFeedback;
 import com.PinkCats.bandwidthoptimizer.client.hud.BandwidthOptimizerHudOverlay;
 import com.PinkCats.bandwidthoptimizer.debug.DiagnosticLog;
 import com.PinkCats.bandwidthoptimizer.debug.DiagnosticSilencer;
@@ -33,11 +34,20 @@ public final class ClientHudCommand {
     @SubscribeEvent
     public static void register(RegisterClientCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
+        dispatcher.register(Commands.literal("bo").then(chatCommand()));
         dispatcher.register(Commands.literal("bandwidthoptimizer")
+                .then(chatCommand())
                 .then(Commands.literal("hud")
                         .executes(context -> toggle(context.getSource())))
                 .then(Commands.literal("networkresults").executes(context -> {com.PinkCats.bandwidthoptimizer.networkprobe.NetworkAnalysisClient.requestOpen();return 1;}))
                 .then(buildDebugCommand()));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> chatCommand() {
+        return Commands.literal("chat").then(Commands.literal("status").executes(context -> {
+            context.getSource().sendSuccess(ChatEncryptionFeedback::status, false);
+            return Command.SINGLE_SUCCESS;
+        }));
     }
 
     private static int toggle(CommandSourceStack source) {
