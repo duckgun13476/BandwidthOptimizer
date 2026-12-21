@@ -22,10 +22,6 @@ record PlaySettings(boolean analysis, boolean mapping, boolean recipes, boolean 
 
     private static final String DEFAULT_FILE = """
             # Restart after editing. Match PLAY mapping and dictionary limits on both ends.
-            [debug]
-            # Enable extra packet rankings and transport telemetry.
-            debug_analysis = false
-
             [proxy]
             # Exact proxy channel IDs that bypass BO wrapping, e.g. ["example:sync"]. Reload with /bo reload.
             additional_control_channels = []
@@ -53,10 +49,22 @@ record PlaySettings(boolean analysis, boolean mapping, boolean recipes, boolean 
             batch_template_dictionary_max_diff_runs = 8
             # Maximum total changed bytes per template (1-2147483647).
             batch_template_dictionary_max_changed_bytes = 128
+
+            [chat-encryption]
+            # Server: require encrypted player chat for all remote players. Restart after changing.
+            enabled = false
+            # Client: require encrypted chat with the installed server public key.
+            clientEnabled = true
+
+            [debug]
+            # Enable extra packet rankings and transport telemetry.
+            debug_analysis = false
             """;
 
-    static void loadFabric(Path file) {
-        from(FabricTomlSettings.load(file, DEFAULT_FILE)).apply();
+    static FabricTomlSettings loadFabric(Path file) {
+        FabricTomlSettings settings = FabricTomlSettings.load(file, DEFAULT_FILE);
+        from(settings).apply();
+        return settings;
     }
 
     static PlaySettings from(FabricTomlSettings settings) {

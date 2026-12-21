@@ -5,6 +5,7 @@ import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCaptureHooks;
 import com.PinkCats.bandwidthoptimizer.channel.capture.RawReplayFrameCapture;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelIdentity;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportHooks;
+import com.PinkCats.bandwidthoptimizer.chat.ChatEncryption;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportStateManager;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportStreamingEpochGate;
 import com.PinkCats.bandwidthoptimizer.channel.packet.ClientboundCommandTreeDeduplicator;
@@ -115,6 +116,7 @@ public abstract class PacketOutPipeMixin<T extends PacketListener> implements Pa
 
     @Inject(method = "encode*", at = @At("RETURN"))
     private void bandwidthoptimizer$captureAndMaybeWrap(ChannelHandlerContext context, Packet<T> packet, ByteBuf out, CallbackInfo ci) {
+        if (ChatEncryption.protectOutbound(context, this, packet, out, this.bandwidthoptimizer$writerIndexBefore)) return;
         if (com.PinkCats.bandwidthoptimizer.networkprobe.NetworkProbePackets.isProbe(packet)) return;
         if (ChannelTransportHooks.isInternalTransportCarrierPacket(packet)) {
             com.PinkCats.bandwidthoptimizer.channel.ChannelOutboundBurstWarning.recordWireFrame(context, this.flow, out.writerIndex() - this.bandwidthoptimizer$writerIndexBefore, true);

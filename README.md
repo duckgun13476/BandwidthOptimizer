@@ -181,14 +181,13 @@ The default memory budget is 110 MiB. Recycling starts when less than 10 MiB
 remains. The disk budget defaults to 256 MiB. The periodic cache backup switch
 and interval have been removed.
 
-### Upgrading configuration on NeoForge 1.21.1
+### Upgrading configuration
 
-Starting with BO 5.11.36.178, keep your existing configuration on both the
-client and server. At startup, BO puts sections and keys in
-`bandwidthoptimizer-common.toml` in the same order as a fresh installation,
-with `[debug]` last. It preserves valid settings that are still supported
-and skips sorting when the order already matches. If you rearrange entries
-manually, the next startup restores the default order.
+Starting with BO 5.11.36.179, keep your existing client and server configuration
+on all supported versions. At startup, BO restores the default section order
+in `bandwidthoptimizer-common.toml`, with `[debug]` last. It preserves valid
+settings and skips sorting when the order already matches. NeoForge 1.21.1
+has supported this since 5.11.36.178.
 
 When upgrading from 5.10.35.170, NeoForge backs up TOML files that need
 correction, removes obsolete options and fills in missing keys. You may see
@@ -196,7 +195,7 @@ correction, removes obsolete options and fills in missing keys. You may see
 configuration in the same directory, for example in
 `bandwidthoptimizer-common-1.toml.bak`. Chat encryption remains off by default.
 
-### Optional chat encryption on NeoForge 1.21.1
+### Optional chat encryption
 
 When enabled, all remote players need the same compatible BO build. Everyone installs the same server public key. Each connection negotiates independent chat keys.
 
@@ -204,9 +203,9 @@ When enabled, all remote players need the same compatible BO build. Everyone ins
 2. The first enabled startup creates `config/bandwidthoptimizer/server-private.key` and `config/bandwidthoptimizer/server-public.key`. **Keep the private key on the server and back it up securely.** Distribute the public key through a trusted modpack or a separate trusted channel. Verify its source on first install and on every replacement.
 3. Players put `server-public.key` in `config/bandwidthoptimizer/` in a dedicated client instance, leave `clientEnabled = true`, and restart the game. This instance requires that identity for all remote connections.
 
-Joining is silent. Use `/bo chat status` or `/bandwidthoptimizer chat status` to check the current connection. Messages sent before authentication are blocked. Send them again once authentication completes. A missing public key, an identity mismatch or a 15-second authentication timeout disconnects the client. Check the public key and connection with the administrator. Once you confirm the server allows ordinary chat, set `clientEnabled = false` under `[chat-encryption]` in the client's `config/bandwidthoptimizer-common.toml` and reconnect. Keep the public key. Server admins can disable encryption with `enabled = false` and a restart.
+Joining is silent. Use `/bo chat status` or `/bandwidthoptimizer chat status` to check the current connection. Messages sent before authentication are blocked. Send them again once authentication completes. A missing public key, an identity mismatch or a 15-second authentication timeout disconnects the client. Check the public key and connection with the administrator. Once you confirm the server allows ordinary chat, set `clientEnabled = false` under `[chat-encryption]` in the client's `config/bandwidthoptimizer-common.toml`. Then restart the game and reconnect. Keep the public key. Server admins can disable encryption with `enabled = false` and a restart.
 
-On upgrade, BO imports missing chat settings from the old `bandwidthoptimizer-chat.toml`. Use the common config for subsequent edits.
+On NeoForge, BO imports missing chat settings from the old `bandwidthoptimizer-chat.toml`. Use the common config for subsequent edits.
 
 The server reuses its identity on restart. Restore a matching backup if one file is missing or the pair is inconsistent. To rotate the identity, stop the server, securely move both files aside, restart and distribute the new public key to everyone. When upgrading from the personal-key test build, move `config/bandwidthoptimizer-chat-client.key` aside and install the server public key. The old `players` list is retired. Enabling encryption now covers the whole server.
 

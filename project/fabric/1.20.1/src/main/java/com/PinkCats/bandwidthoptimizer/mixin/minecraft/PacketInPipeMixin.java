@@ -3,6 +3,7 @@ package com.PinkCats.bandwidthoptimizer.mixin.minecraft;
 import com.PinkCats.bandwidthoptimizer.channel.access.PacketDecoderFlowAccess;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCaptureHooks;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportHooks;
+import com.PinkCats.bandwidthoptimizer.chat.ChatEncryption;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCapturedFrame;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelTransportTelemetry;
 import com.PinkCats.bandwidthoptimizer.chunk.classify.ChunkInboundObservationService;
@@ -61,6 +62,7 @@ public abstract class PacketInPipeMixin<T extends PacketListener> implements Pac
         if (ChannelTransportHooks.tryDecodeInboundTransportFrame(context, in, out, this)) {
             ChannelCaptureHooks.clearInboundDecodeCandidate(context.channel());
             this.bandwidthoptimizer$pendingInboundFrame = null;
+            ChatEncryption.restoreInbound(context, this, out, this.bandwidthoptimizer$outputSizeBeforeDecode);
             ci.cancel();
             return;
         }
@@ -78,6 +80,7 @@ public abstract class PacketInPipeMixin<T extends PacketListener> implements Pac
                 this.bandwidthoptimizer$outputSizeBeforeDecode,
                 this
         )) {
+            ChatEncryption.restoreInbound(context, this, out, this.bandwidthoptimizer$outputSizeBeforeDecode);
             ConnectionDisconnectClassifier.observeInboundDecodedPackets(
                     context,
                     out,
@@ -94,6 +97,11 @@ public abstract class PacketInPipeMixin<T extends PacketListener> implements Pac
             return;
         }
 
+        if (ChatEncryption.restoreInbound(context, this, out, this.bandwidthoptimizer$outputSizeBeforeDecode)) {
+            ChannelCaptureHooks.clearInboundDecodeCandidate(context.channel());
+            this.bandwidthoptimizer$pendingInboundFrame = null;
+            return;
+        }
         ConnectionDisconnectClassifier.observeInboundDecodedPackets(
                 context,
                 out,

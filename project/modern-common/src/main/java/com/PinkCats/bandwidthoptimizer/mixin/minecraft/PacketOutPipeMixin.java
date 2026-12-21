@@ -104,7 +104,7 @@ public abstract class PacketOutPipeMixin<T extends PacketListener> implements Pa
             }
             return;
         }
-        if (ChatEncryption.protectOutbound(context, this.protocolInfo, packet, out, this.bandwidthoptimizer$writerIndexBefore)) return;
+        if (ChatEncryption.protectOutbound(context, this, packet, out, this.bandwidthoptimizer$writerIndexBefore)) return;
         if (com.PinkCats.bandwidthoptimizer.networkprobe.NetworkProbePackets.isProbe(packet)) return;
         if (ChannelTransportHooks.isInternalTransportCarrierPacket(packet)) {
             com.PinkCats.bandwidthoptimizer.channel.ChannelOutboundBurstWarning.recordWireFrame(context, this.protocolInfo.flow(), out.writerIndex() - this.bandwidthoptimizer$writerIndexBefore, true);

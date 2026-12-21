@@ -51,6 +51,7 @@ public class Bandwidthoptimizer implements ModInitializer {
     public void onInitialize() {
         configureNetworkProtocolVersion(readModVersionFromModMetadata());
         Config.load();
+        FabricChat.registerServer();
         ZstdRuntimeSupport.configureNativeTempFolder();
         if (ChannelCaptureRuntimeConfig.isJsonlCaptureEnabled()) {
             ChannelFrameJsonlLogger.initializeOutputFiles();

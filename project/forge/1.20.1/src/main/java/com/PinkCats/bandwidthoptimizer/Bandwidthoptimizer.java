@@ -25,6 +25,10 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.event.server.ServerStartingEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import com.PinkCats.bandwidthoptimizer.chat.ChatEncryption;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
@@ -69,6 +73,12 @@ public class Bandwidthoptimizer {
         IEventBus modEventBus = modContext.getModEventBus();
 
         MinecraftForge.EVENT_BUS.register(this);
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) {
+            ChatEncryption.initClient(FMLPaths.CONFIGDIR.get(), Config.CHAT_CLIENT_ENABLED::get);
+        }
+        MinecraftForge.EVENT_BUS.addListener((ServerStartingEvent event) ->
+                ChatEncryption.startServer(FMLPaths.CONFIGDIR.get(), Config.CHAT_ENABLED.get()));
+        MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> ChatEncryption.stopServer());
         modEventBus.addListener(this::commonSetup);
         ForgeModLoadingContextCompat.registerConfig(modLoadingContext, ModConfig.Type.COMMON, Config.SPEC);
         ForgeModLoadingContextCompat.registerConfig(modLoadingContext, ModConfig.Type.CLIENT, ClientChunkCacheConfig.SPEC);

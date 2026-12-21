@@ -1,5 +1,7 @@
 package com.PinkCats.bandwidthoptimizer.command;
 
+import com.PinkCats.bandwidthoptimizer.chat.ClientChatStatus;
+
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import com.PinkCats.bandwidthoptimizer.client.hud.BandwidthOptimizerHudOverlay;
 import com.PinkCats.bandwidthoptimizer.debug.DiagnosticLog;
@@ -27,7 +29,9 @@ public final class ClientHudCommand {
     }
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+        dispatcher.register(literal("bo").then(chatCommand()));
         dispatcher.register(literal("bandwidthoptimizer")
+                .then(chatCommand())
                 .then(literal("hud")
                         .executes(context -> toggle(context.getSource())))
                 .then(literal("networkresults").executes(context -> {com.PinkCats.bandwidthoptimizer.networkprobe.NetworkAnalysisClient.requestOpen();return 1;}))
@@ -134,5 +138,11 @@ public final class ClientHudCommand {
     private static String onOff(boolean value) {
         return value ? "on" : "off";
     }
-}
 
+    private static LiteralArgumentBuilder<FabricClientCommandSource> chatCommand() {
+        return literal("chat").then(literal("status").executes(context -> {
+            context.getSource().sendFeedback(ClientChatStatus.status());
+            return 1;
+        }));
+    }
+}

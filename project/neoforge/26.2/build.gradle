@@ -203,6 +203,8 @@ def neoforgeExcludedCommonJava = [
 
 sourceSets {
     main {
+        java.srcDir rootProject.file('project/modern-common/src/main/java')
+        java.srcDir rootProject.file('project/fml-common/src/main/java')
         java.srcDir rootProject.file('common/src/main/java')
         java.srcDir rootProject.file('project/neoforge/common/src/main/java')
         java.srcDir rootProject.file('project/26-common/src/main/java')
@@ -226,6 +228,8 @@ tasks.named('compileJava', JavaCompile).configure {
             project.fileTree('src/main/java'),
             rootProject.fileTree('project/26-common/src/main/java'),
             rootProject.fileTree('project/neoforge/26-common/src/main/java'),
+            rootProject.fileTree('project/modern-common/src/main/java'),
+            rootProject.fileTree('project/fml-common/src/main/java'),
             rootProject.fileTree('common/src/main/java') {
                 exclude neoforgeExcludedCommonJava
             }

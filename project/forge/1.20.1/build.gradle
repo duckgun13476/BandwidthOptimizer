@@ -131,6 +131,8 @@ mixin {
 
 sourceSets {
     main {
+        java.srcDir rootProject.file('project/legacy-common/src/main/java')
+        java.srcDir rootProject.file('project/fml-common/src/main/java')
         java.srcDir rootProject.file('common/src/main/java')
         java.srcDir project.file('src/main/java')
         // Forge 1.20.1 recognizes Create payloads in its local implementation.

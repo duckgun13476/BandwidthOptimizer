@@ -4,7 +4,9 @@ import com.PinkCats.bandwidthoptimizer.channel.access.PacketDecoderFlowAccess;
 import com.PinkCats.bandwidthoptimizer.channel.access.PacketDecoderProtocolInfoAccess;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCaptureHooks;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportHooks;
+import com.PinkCats.bandwidthoptimizer.channel.PlayReconfigurationTransportBoundary;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCapturedFrame;
+import com.PinkCats.bandwidthoptimizer.chat.ChatEncryption;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelTransportTelemetry;
 import com.PinkCats.bandwidthoptimizer.chunk.classify.ChunkInboundObservationService;
 import com.PinkCats.bandwidthoptimizer.connection.ConnectionDisconnectClassifier;
@@ -68,6 +70,7 @@ public abstract class PacketInPipeMixin<T extends PacketListener> implements Pac
         if (ChannelTransportHooks.tryDecodeInboundTransportFrame(context, in, out, this)) {
             ChannelCaptureHooks.clearInboundDecodeCandidate(context.channel());
             this.bandwidthoptimizer$pendingInboundFrame = null;
+            ChatEncryption.restoreInbound(context, this, out, this.bandwidthoptimizer$outputSizeBeforeDecode);
             ci.cancel();
             return;
         }
@@ -78,6 +81,12 @@ public abstract class PacketInPipeMixin<T extends PacketListener> implements Pac
 
     @Inject(method = "decode", at = @At("RETURN"))
     private void bandwidthoptimizer$finishDecodeFrame(ChannelHandlerContext context, ByteBuf in, List<Object> out, CallbackInfo ci) throws Exception {
+        for (int index = this.bandwidthoptimizer$outputSizeBeforeDecode; index < out.size(); index++) {
+            if (PlayReconfigurationTransportBoundary.isAcknowledgement(out.get(index))) {
+                PlayReconfigurationTransportBoundary.acknowledge(context.channel());
+                break;
+            }
+        }
         com.PinkCats.bandwidthoptimizer.networkprobe.NetworkProbePackets.consume(context, out, this.bandwidthoptimizer$outputSizeBeforeDecode);
         ConnectionInternetProbeGuard.markMinecraftPacketDecoded(context);
         if (ChannelTransportHooks.expandDecodedTransportCarrierPackets(
@@ -86,6 +95,7 @@ public abstract class PacketInPipeMixin<T extends PacketListener> implements Pac
                 this.bandwidthoptimizer$outputSizeBeforeDecode,
                 this
         )) {
+            ChatEncryption.restoreInbound(context, this, out, this.bandwidthoptimizer$outputSizeBeforeDecode);
             ConnectionDisconnectClassifier.observeInboundDecodedPackets(
                     context,
                     out,
@@ -107,6 +117,11 @@ public abstract class PacketInPipeMixin<T extends PacketListener> implements Pac
                 out,
                 this.bandwidthoptimizer$outputSizeBeforeDecode
         );
+        if (ChatEncryption.restoreInbound(context, this, out, this.bandwidthoptimizer$outputSizeBeforeDecode)) {
+            ChannelCaptureHooks.clearInboundDecodeCandidate(context.channel());
+            this.bandwidthoptimizer$pendingInboundFrame = null;
+            return;
+        }
         TrueUuidLateLoginQueryGuard.observeInboundDecodedPackets(context, out, this.bandwidthoptimizer$outputSizeBeforeDecode);
         ChunkInboundObservationService.observeInboundDecodedPackets(
                 context,

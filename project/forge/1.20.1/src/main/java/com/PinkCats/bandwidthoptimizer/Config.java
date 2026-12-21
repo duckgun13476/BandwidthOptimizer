@@ -40,15 +40,10 @@ public class Config {
     public static volatile int batchTemplateDictionaryMaxChangedBytes = 128;
     public static volatile boolean debugAnalysis = false;
 
+    public static final ForgeConfigSpec.BooleanValue CHAT_ENABLED;
+    public static final ForgeConfigSpec.BooleanValue CHAT_CLIENT_ENABLED;
+
     static {
-        BUILDER.comment("Debug Settings").push("debug");
-
-        DEBUG_ANALYSIS = BUILDER
-                .comment("Enable lightweight analysis outputs, such as packet rank, transport report, bypass rank, and telemetry dumps.")
-                .define("debug_analysis", false);
-
-        BUILDER.pop();
-
         BUILDER.comment("Proxy Compatibility").push("proxy");
 
         ADDITIONAL_PROXY_CONTROL_CHANNELS = BUILDER
@@ -105,12 +100,29 @@ public class Config {
 
         BUILDER.pop();
 
+        BUILDER.push("chat-encryption");
+        CHAT_ENABLED = BUILDER.comment("Server: require encrypted player chat. Restart after changing.").define("enabled", false);
+        CHAT_CLIENT_ENABLED = BUILDER.comment("Client: require encrypted chat with the installed server public key.").define("clientEnabled", true);
+        BUILDER.pop();
+
+        BUILDER.comment("Debug Settings").push("debug");
+
+        DEBUG_ANALYSIS = BUILDER
+                .comment("Enable lightweight analysis outputs, such as packet rank, transport report, bypass rank, and telemetry dumps.")
+                .define("debug_analysis", false);
+
+        BUILDER.pop();
+
         SPEC = BUILDER.build();
     }
 
     @SubscribeEvent static void onLoad(final ModConfigEvent event) {
         if (event.getConfig().getSpec() != SPEC) {
             return;
+        }
+        var config = event.getConfig();
+        if (event instanceof ModConfigEvent.Loading && ConfigOrder.restore(config.getConfigData(), SPEC.getSpec())) {
+            config.save();
         }
         new PlaySettings(
                 DEBUG_ANALYSIS.get(),

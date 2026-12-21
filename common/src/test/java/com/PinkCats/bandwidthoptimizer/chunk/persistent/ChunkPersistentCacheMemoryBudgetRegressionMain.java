@@ -49,6 +49,12 @@ public final class ChunkPersistentCacheMemoryBudgetRegressionMain {
         require(firstTrim.after().readyBytes() == 4096L, "ready cache was trimmed before disposable pending work");
         require(firstTrim.after().preparedBytes() == 1024L, "prepared cache was trimmed before the target required it");
 
+        // A peer may already be sending references for these prepared bytes.
+        var pressure = ChunkPersistentClientCache.trimRetainedMemoryTo(4096L);
+        require(pressure.after().totalBytes() <= 4096L, "pressure trim exceeded budget");
+        require(pressure.after().preparedBytes() == 1024L,
+                "pressure trim dropped an advertised entry before uncommitted ready blobs");
+
         ChunkPersistentClientCache.MemoryTrimResult finalTrim =
                 ChunkPersistentClientCache.trimRetainedMemoryTo(0L);
         require(finalTrim.after().totalBytes() == 0L, "persistent retained memory did not reach the target");

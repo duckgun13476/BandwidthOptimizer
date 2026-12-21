@@ -24,6 +24,7 @@ public class BandwidthOptimizerFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientChunkCacheConfig.applyRuntimeConfig(ClientChunkCacheConfig.currentRuntimeConfig());
+        FabricChat.registerClient();
         ChannelTransportClientReceiver.register();
         ClientReconnectCoordinator.install(ClientReconnectPlatform.INSTANCE);
         IdleGateClientNetworkSender.register();

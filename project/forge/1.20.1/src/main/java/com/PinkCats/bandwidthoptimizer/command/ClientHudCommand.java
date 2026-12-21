@@ -1,5 +1,7 @@
 package com.PinkCats.bandwidthoptimizer.command;
 
+import com.PinkCats.bandwidthoptimizer.chat.ClientChatStatus;
+
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.ComponentCompat;
 
 
@@ -36,7 +38,9 @@ public final class ClientHudCommand {
     @SubscribeEvent
     public static void register(RegisterClientCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
+        dispatcher.register(Commands.literal("bo").then(chatCommand()));
         dispatcher.register(Commands.literal("bandwidthoptimizer")
+                .then(chatCommand())
                 .then(Commands.literal("hud")
                         .executes(context -> toggle(context.getSource())))
                 .then(Commands.literal("networkresults").executes(context -> {com.PinkCats.bandwidthoptimizer.networkprobe.NetworkAnalysisClient.requestOpen();return 1;}))
@@ -143,5 +147,12 @@ public final class ClientHudCommand {
 
     private static String onOff(boolean value) {
         return value ? "on" : "off";
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> chatCommand() {
+        return Commands.literal("chat").then(Commands.literal("status").executes(context -> {
+            CommandSourceCompat.sendSuccess(context.getSource(), ClientChatStatus.status(), false);
+            return 1;
+        }));
     }
 }

@@ -95,6 +95,7 @@ dependencies {
     implementation "com.pinkcats.torque:TorqueAPI-layer-api:${torque_api_version}"
     include "com.pinkcats.torque:TorqueAPI-layer-api:${torque_api_version}"
     compileOnly "com.github.luben:zstd-jni:${zstdJniVersion}"
+    testImplementation 'junit:junit:4.13.2'
     testRuntimeOnly "com.github.luben:zstd-jni:${zstdJniVersion}"
     embeddedRuntimeLibs "com.github.luben:zstd-jni:${zstdJniVersion}"
 }
@@ -111,6 +112,7 @@ def fabricExcludedCommonJava = [
 
 sourceSets {
     main {
+        java.srcDir '../../../project/modern-common/src/main/java'
         java.srcDir '../../../common/src/main/java'
         java.srcDir '../common/src/main/java'
         java.srcDir '../../26-common/src/main/java'
@@ -133,6 +135,7 @@ tasks.named('compileJava', JavaCompile).configure {
             project.fileTree('../../26-common/src/main/java'),
             project.fileTree('../26-common/src/main/java'),
             project.fileTree('../26.1.2/src/main/java'),
+            project.fileTree('../../../project/modern-common/src/main/java'),
             project.fileTree('../../../common/src/main/java') {
                 exclude fabricExcludedCommonJava
             }

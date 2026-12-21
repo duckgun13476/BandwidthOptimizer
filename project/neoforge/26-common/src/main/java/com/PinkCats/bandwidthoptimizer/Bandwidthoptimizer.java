@@ -6,6 +6,7 @@ import com.PinkCats.bandwidthoptimizer.channel.algorithm.zstd.ZstdRuntimeSupport
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCaptureRuntimeConfig;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelFrameJsonlLogger;
 import com.PinkCats.bandwidthoptimizer.client.config.ClientChunkCacheConfig;
+import com.PinkCats.bandwidthoptimizer.chat.ChatEncryptionConfig;
 import com.PinkCats.bandwidthoptimizer.chunk.lifecycle.ChunkLifecycleCoordinator;
 import com.PinkCats.bandwidthoptimizer.chunk.persistent.ChunkPersistentClientCache;
 import com.PinkCats.bandwidthoptimizer.chunk.verify.ChunkHotspotVerifyHooks;
@@ -23,6 +24,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
@@ -78,7 +80,20 @@ public class Bandwidthoptimizer {
         PacketClassTraceNetworkChannel.register();
         NeoForge.EVENT_BUS.register(this);
         modEventBus.addListener(this::commonSetup);
-        modContainer.registerConfig(localConfigType(), Config.buildSpec(builder -> {}), MODID + "-common.toml");
+        var commonSpec = Config.buildSpec(ChatEncryptionConfig::define);
+        modContainer.registerConfig(localConfigType(), commonSpec, MODID + "-common.toml");
+        modEventBus.addListener((ModConfigEvent.Loading event) -> {
+            var config = event.getConfig();
+            if (config.getSpec() != commonSpec) {
+                return;
+            }
+            // NeoForge has already corrected obsolete keys and backed up the original file.
+            var loaded = config.getLoadedConfig();
+            if (ConfigOrder.restore(loaded.config(), commonSpec.getSpec())) {
+                loaded.save();
+            }
+        });
+        ChatEncryptionConfig.register(FMLEnvironment.getDist() == Dist.CLIENT);
         modContainer.registerConfig(ModConfig.Type.CLIENT, ClientChunkCacheConfig.SPEC);
     }
 

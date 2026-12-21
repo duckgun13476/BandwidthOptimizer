@@ -52,8 +52,11 @@ public final class PlaySettingsRegressionMain {
             PlaySettings.loadFabric(file);
             String upgraded = Files.readString(file);
             require(upgraded.contains("# Enable extra packet rankings"), "missing help for existing keys");
-            require(upgraded.lines().filter(line -> !line.startsWith("#")).toList().equals(custom.lines().toList()),
-                    "changed existing settings or inline comments");
+            String expected = custom.substring(custom.indexOf("[proxy]"))
+                    + "[chat-encryption]\nenabled = false\nclientEnabled = true\n"
+                    + custom.substring(0, custom.indexOf("[proxy]"));
+            require(upgraded.lines().filter(line -> !line.startsWith("#") && !line.isBlank()).toList()
+                    .equals(expected.lines().toList()), "changed settings, section order or inline comments");
             require(DebugRuntimeConfig.isAnalysisEnabled(), "analysis");
             require(!ChannelTransportLayerRuntimeConfig.isMappingEnabled(), "mapping");
             require(!RecipeSyncRuntimeConfig.isEnabled(), "recipes");
@@ -91,12 +94,16 @@ public final class PlaySettingsRegressionMain {
 
     private static void verifyFabricUpgrade(Path file) throws Exception {
         String list = "additional_control_channels = [\r\n    \"example:sync\", # keep\r\n]";
-        String legacy = "# local notes\r\n[proxy]\r\n" + list
+        String legacy = "# local notes\r\n[debug]\r\ndebug_analysis = false\r\n[proxy]\r\n" + list
                 + "\r\n[streaming-zstd]\r\n# custom\r\ncross_frame_enabled=false # keep\r\n"
                 + "[other]\r\ncustom = 5";
         Files.writeString(file, legacy);
         PlaySettings.loadFabric(file);
         String upgraded = Files.readString(file);
+        require(upgraded.contains("[chat-encryption]") && upgraded.contains("clientEnabled = true")
+                && upgraded.indexOf("[proxy]") < upgraded.indexOf("[play-batch]")
+                && upgraded.indexOf("[chat-encryption]") < upgraded.indexOf("[debug]")
+                && upgraded.indexOf("[other]") < upgraded.indexOf("[debug]"), "chat defaults and debug last");
         require(upgraded.contains("# local notes") && upgraded.contains("# custom")
                 && upgraded.contains("cross_frame_enabled=false # keep") && upgraded.contains(list)
                 && upgraded.contains("[other]\r\ncustom = 5"), "preserve custom settings");

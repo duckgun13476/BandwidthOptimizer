@@ -107,13 +107,13 @@ BandwidthOptimizer 在 Minecraft 或加载器完成数据包编码后观察完�
 
 Fabric 和 NeoForge 1.21.1 客户端在 `config/bandwidthoptimizer-client.toml` 的 `[client-chunk-cache]` 下读取缓存设置。内存预算默认 110 MiB，剩余不足 10 MiB 时开始回收。磁盘上限默认 256 MiB。旧版的缓存定时备份开关和间隔已移除。
 
-### NeoForge 1.21.1 配置升级
+### 配置升级
 
-从 BO 5.11.36.178 起，客户端和服务端都可以保留原配置直接升级。启动时，BO 会把 `bandwidthoptimizer-common.toml` 中的分组和组内选项按新安装的顺序排列，保留仍受支持的有效设置，并将 `[debug]` 放在最后。顺序一致时会跳过整理。手动调整顺序后，下次启动会恢复默认排列。
+从 BO 5.11.36.179 起，所有支持的版本都可以保留客户端和服务端的现有配置升级。启动时，BO 会按默认顺序整理 `bandwidthoptimizer-common.toml` 的分组，把 `[debug]` 放在最后，并保留有效设置。顺序一致时跳过整理。NeoForge 1.21.1 从 5.11.36.178 起支持此功能。
 
 从 5.10.35.170 升级时，NeoForge 会备份需要修正的 TOML 文件、移除废弃选项并补齐缺少的键。首次启动可能出现 `is not correct. Correcting` 提示。原配置的备份位于同一目录，例如 `bandwidthoptimizer-common-1.toml.bak`。聊天加密默认关闭。
 
-### NeoForge 1.21.1 聊天加密
+### 聊天加密
 
 服务器开启后，所有远程玩家都需要使用支持此功能的同版 BO。所有玩家共用一份服务器公钥。每次连接独立协商聊天密钥。
 
@@ -121,9 +121,9 @@ Fabric 和 NeoForge 1.21.1 客户端在 `config/bandwidthoptimizer-client.toml` 
 2. 首次启用会生成 `config/bandwidthoptimizer/server-private.key` 和 `config/bandwidthoptimizer/server-public.key`。**私钥仅存放在服务端，并妥善备份。** 通过可信的整合包或独立渠道分发公钥，首次安装和更换时都要核实来源。
 3. 玩家将 `server-public.key` 原名放入专用客户端实例的 `config/bandwidthoptimizer/`，保留客户端 `clientEnabled = true`，重启游戏。该实例对所有远程连接都要求这份公钥。
 
-入服默认静默。使用 `/bo chat status` 或 `/bandwidthoptimizer chat status` 查询当前连接的聊天加密状态。认证完成前发送的消息会被拦截，请在认证完成后重发。缺少公钥、身份不匹配或等待 15 秒仍未确认时，连接会断开。请向服主核实公钥和网络情况。确认目标服无需加密后，可在客户端主配置的 `[chat-encryption]` 段设置 `clientEnabled = false` 并重连，保留公钥。服务端设置 `enabled = false` 后重启即可关闭。
+入服默认静默。使用 `/bo chat status` 或 `/bandwidthoptimizer chat status` 查询当前连接的聊天加密状态。认证完成前发送的消息会被拦截，请在认证完成后重发。缺少公钥、身份不匹配或等待 15 秒仍未确认时，连接会断开。请向服主核实公钥和网络情况。确认目标服无需加密后，可在客户端主配置的 `[chat-encryption]` 段设置 `clientEnabled = false` ，保留公钥，重启游戏后重连。服务端设置 `enabled = false` 后重启即可关闭。
 
-升级时，BO 从旧 `bandwidthoptimizer-chat.toml` 补齐主配置缺失的聊天选项。之后只需编辑主配置。
+NeoForge 会从旧 `bandwidthoptimizer-chat.toml` 补齐主配置缺失的聊天选项。之后只需编辑主配置。
 
 服务端重启会复用原身份。文件缺失一份或两者不匹配时，应恢复配套备份。需要轮换时，停服并安全移走两份文件，重启生成新身份，再向所有玩家分发新公钥。旧测试版的个人密钥不能用作公钥。升级时移出 `config/bandwidthoptimizer-chat-client.key`，安装服务器公钥。原 `players` 名单已取消，`enabled = true` 对全服生效。
 

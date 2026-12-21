@@ -54,6 +54,7 @@ public class Bandwidthoptimizer implements ModInitializer {
         Torqueapi.ensureInitialized();
         configureNetworkProtocolVersion(readModVersionFromModMetadata());
         Config.load();
+        FabricChat.registerServer();
         ZstdRuntimeSupport.configureNativeTempFolder();
         if (ChannelCaptureRuntimeConfig.isJsonlCaptureEnabled()) {
             ChannelFrameJsonlLogger.initializeOutputFiles();

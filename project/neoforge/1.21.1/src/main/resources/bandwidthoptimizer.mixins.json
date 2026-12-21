@@ -24,7 +24,6 @@
     "minecraft.InternetProbeFrameDecoderMixin",
     "minecraft.PacketOutPipeMixin",
     "minecraft.PacketInPipeMixin",
-    "minecraft.PlayerListChatEncryptionMixin",
     "minecraft.ServerGamePacketListenerImplAccessor",
     "minecraft.ServerKeepAliveTimeoutBoundaryMixin",
     "watut.WatutPlayerStatusManagerServerMixin"

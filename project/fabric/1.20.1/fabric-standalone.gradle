@@ -103,6 +103,7 @@ dependencies {
 
 sourceSets {
     main {
+        java.srcDir '../../../project/legacy-common/src/main/java'
         java.srcDir '../../../common/src/main/java'
         java.srcDir '../common/src/main/java'
         java.srcDir 'src/main/java'

@@ -2320,10 +2320,12 @@ public final class ChunkPersistentClientCache {
         trimPendingStoreRequestsTo(Math.max(safeTargetBytes - before.readyBytes() - before.preparedBytes(), 0L));
 
         MemoryUsageSnapshot afterPending = memoryUsageSnapshot();
-        trimPreparedReadyStatesTo(Math.max(safeTargetBytes - afterPending.readyBytes() - afterPending.pendingStoreBytes(), 0L));
+        // Prepared bytes back references the peer can already have in flight.
+        // Reclaim ordinary cache entries first, then honor the hard limit even under pressure.
+        trimReadyBlobsTo(Math.max(safeTargetBytes - afterPending.preparedBytes() - afterPending.pendingStoreBytes(), 0L));
 
-        MemoryUsageSnapshot afterPrepared = memoryUsageSnapshot();
-        trimReadyBlobsTo(Math.max(safeTargetBytes - afterPrepared.preparedBytes() - afterPrepared.pendingStoreBytes(), 0L));
+        MemoryUsageSnapshot afterReady = memoryUsageSnapshot();
+        trimPreparedReadyStatesTo(Math.max(safeTargetBytes - afterReady.readyBytes() - afterReady.pendingStoreBytes(), 0L));
         return new MemoryTrimResult(before, memoryUsageSnapshot());
     }
 

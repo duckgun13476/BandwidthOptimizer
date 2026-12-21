@@ -14,8 +14,13 @@ public class Config {
     public static volatile int batchTemplateDictionaryMaxChangedBytes = 128;
     public static volatile boolean debugAnalysis = false;
 
+    static volatile boolean requireChat;
+    static volatile boolean clientChat = true;
+
     public static void load() {
-        PlaySettings.loadFabric(FabricLoader.getInstance().getConfigDir().resolve("bandwidthoptimizer-common.toml"));
+        var settings = PlaySettings.loadFabric(FabricLoader.getInstance().getConfigDir().resolve("bandwidthoptimizer-common.toml"));
+        requireChat = settings.flag("chat-encryption.enabled", false);
+        clientChat = settings.flag("chat-encryption.clientEnabled", true);
     }
 
     public static final class RuntimeProperty {

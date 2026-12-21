@@ -8,7 +8,10 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** The scalar subset emitted in BO's Fabric configuration files. Proxy lists have a separate registry. */
@@ -94,7 +97,7 @@ public final class FabricTomlSettings {
         }
     }
 
-    // Only insert lines. Never serialize a parsed value back over a user's spelling or inline comment.
+    // Move complete sections without serializing user values, multiline lists or inline comments.
     private static String complete(String source, String defaults) {
         String newline = source.contains("\r\n") ? "\r\n" : "\n";
         if (source.isEmpty()) return defaults;
@@ -131,6 +134,7 @@ public final class FabricTomlSettings {
         }
         if (inList) return source;
 
+        List<String> order = new ArrayList<>();
         StringBuilder missing = new StringBuilder();
         String comment = "";
         section = "";
@@ -145,6 +149,7 @@ public final class FabricTomlSettings {
                     lines[0] = comment + newline + lines[0];
                 }
                 section = line.substring(1, line.length() - 1);
+                order.add(section);
                 if (!positions.containsKey(section)) missing.append(newline).append(line).append(newline);
             } else {
                 String key = line.substring(0, line.indexOf('=')).trim();
@@ -163,7 +168,46 @@ public final class FabricTomlSettings {
             }
             comment = "";
         }
-        return String.join(newline, lines) + missing;
+        String completed = String.join(newline, lines) + missing;
+        return order.contains("debug") ? orderSections(completed, order, newline) : completed;
+    }
+
+    private static String orderSections(String source, List<String> order, String newline) {
+        String[] lines = source.split("\\r?\\n", -1);
+        record Section(String name, int start, int end) {}
+        List<Section> sections = new ArrayList<>();
+        String name = null;
+        int start = 0;
+        for (int i = 0; i < lines.length; i++) {
+            String header = entryText(lines[i]);
+            if (!header.matches("\\[\\s*[\\w-]+\\s*]")) continue;
+            int first = i;
+            if (name != null) {
+                while (first > start && lines[first - 1].stripLeading().startsWith("#")) first--;
+                sections.add(new Section(name, start, first));
+            }
+            start = first;
+            name = header.substring(1, header.length() - 1).trim();
+        }
+        if (name == null) return source;
+        sections.add(new Section(name, start, lines.length));
+        int preamble = sections.get(0).start();
+        List<Section> sorted = new ArrayList<>(sections);
+        sorted.sort(Comparator.comparingInt(section -> {
+            if (section.name().equals("debug")) return Integer.MAX_VALUE;
+            int index = order.indexOf(section.name());
+            return index < 0 ? order.size() : index;
+        }));
+        if (sections.equals(sorted)) return source;
+        StringBuilder result = new StringBuilder(source.length());
+        for (int i = 0; i < preamble; i++) result.append(lines[i]).append(newline);
+        for (Section section : sorted) {
+            int end = section.end();
+            while (end > section.start() && lines[end - 1].isBlank()) end--;
+            for (int i = section.start(); i < end; i++) result.append(lines[i]).append(newline);
+            if (section != sorted.get(sorted.size() - 1)) result.append(newline);
+        }
+        return result.toString();
     }
 
     public boolean flag(String key, boolean fallback) {

@@ -1,12 +1,12 @@
 package com.PinkCats.bandwidthoptimizer;
 
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportRuntimeGuard;
-import com.PinkCats.bandwidthoptimizer.chat.ChatEncryption;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportNetworkChannel;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.zstd.ZstdRuntimeSupport;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCaptureRuntimeConfig;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelFrameJsonlLogger;
 import com.PinkCats.bandwidthoptimizer.client.config.ClientChunkCacheConfig;
+import com.PinkCats.bandwidthoptimizer.chat.ChatEncryptionConfig;
 import com.PinkCats.bandwidthoptimizer.chunk.lifecycle.ChunkLifecycleCoordinator;
 import com.PinkCats.bandwidthoptimizer.chunk.persistent.ChunkPersistentClientCache;
 import com.PinkCats.bandwidthoptimizer.chunk.verify.ChunkHotspotVerifyHooks;
@@ -19,8 +19,6 @@ import com.PinkCats.bandwidthoptimizer.report.ChannelTransportPacketRankCaptureM
 import com.PinkCats.bandwidthoptimizer.server.stat.ServerBandwidthStatsNetworkChannel;
 import com.mojang.logging.LogUtils;
 import com.pinkcats.torque.layer.TorqueLayer;
-import com.electronwill.nightconfig.core.CommentedConfig;
-import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -77,10 +75,9 @@ public class Bandwidthoptimizer {
         ServerBoLogExportNetworkChannel.register();
         PacketClassTraceNetworkChannel.setModEventBus(modEventBus);
         PacketClassTraceNetworkChannel.register();
-        ChatEncryption.register(modEventBus);
         NeoForge.EVENT_BUS.register(this);
         modEventBus.addListener(this::commonSetup);
-        var commonSpec = Config.buildSpec(ChatEncryption::defineConfig);
+        var commonSpec = Config.buildSpec(ChatEncryptionConfig::define);
         modContainer.registerConfig(ModConfig.Type.COMMON, commonSpec);
         modEventBus.addListener((ModConfigEvent.Loading event) -> {
             var config = event.getConfig();
@@ -89,35 +86,12 @@ public class Bandwidthoptimizer {
             }
             // NeoForge has already corrected obsolete keys and backed up the original file.
             var loaded = config.getLoadedConfig();
-            if (restoreConfigOrder(loaded.config(), commonSpec.getSpec())) {
+            if (ConfigOrder.restore(loaded.config(), commonSpec.getSpec())) {
                 loaded.save();
             }
         });
+        ChatEncryptionConfig.register(FMLEnvironment.dist == Dist.CLIENT);
         modContainer.registerConfig(ModConfig.Type.CLIENT, ClientChunkCacheConfig.SPEC);
-    }
-
-    private static boolean restoreConfigOrder(CommentedConfig config, UnmodifiableConfig spec) {
-        boolean changed = false;
-        for (var entry : spec.entrySet()) {
-            if (entry.getValue() instanceof UnmodifiableConfig section
-                    && config.getRaw(entry.getKey()) instanceof CommentedConfig values) {
-                changed |= restoreConfigOrder(values, section);
-            }
-        }
-        var expected = spec.entrySet().stream().map(UnmodifiableConfig.Entry::getKey).toList();
-        var actual = config.entrySet().stream().map(UnmodifiableConfig.Entry::getKey).toList();
-        if (actual.equals(expected) || actual.size() != expected.size() || !actual.containsAll(expected)) {
-            return changed;
-        }
-        for (String key : expected) {
-            String comment = config.getComment(key);
-            Object value = config.remove(key);
-            config.set(key, value);
-            if (comment != null) {
-                config.setComment(key, comment);
-            }
-        }
-        return true;
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
