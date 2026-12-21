@@ -107,6 +107,20 @@ BandwidthOptimizer 在 Minecraft 或加载器完成数据包编码后观察完�
 
 Fabric 客户端在 `config/bandwidthoptimizer-client.toml` 的 `[client-chunk-cache]` 下读取缓存设置。内存预算默认 110 MiB，剩余 10 MiB 时开始回收。磁盘上限默认 256 MiB，备份默认开启，间隔 600 秒。
 
+### NeoForge 1.21.1 聊天加密
+
+服务器开启后，所有远程玩家都需要使用支持此功能的同版 BO。所有玩家共用一份服务器公钥。每次连接独立协商聊天密钥。
+
+1. 服主在服务端 `config/bandwidthoptimizer-chat.toml` 设置 `enabled = true`（默认关闭），重启服务端。
+2. 首次启用会生成 `config/bandwidthoptimizer/server-private.key` 和 `config/bandwidthoptimizer/server-public.key`。**私钥仅存放在服务端，并妥善备份。** 通过可信的整合包或独立渠道分发公钥，首次安装和更换时都要核实来源。
+3. 玩家将 `server-public.key` 原名放入专用客户端实例的 `config/bandwidthoptimizer/`，保留客户端 `clientEnabled = true`，重启游戏。该实例对所有远程连接都要求这份公钥。成功后聊天栏显示「[BO] 认证成功。你与服务器之间的玩家聊天已加密。」
+
+认证前发送的消息会被拦截，请等成功提示后重发。缺少公钥、身份不匹配或等待 15 秒仍未确认时，连接会断开。请向服主核实公钥和网络情况。确认目标服无需加密后，可在客户端 `config/bandwidthoptimizer-chat.toml` 设置 `clientEnabled = false` 并重连，保留公钥。服务端设置 `enabled = false` 后重启即可关闭。
+
+服务端重启会复用原身份。文件缺失一份或两者不匹配时，应恢复配套备份。需要轮换时，停服并安全移走两份文件，重启生成新身份，再向所有玩家分发新公钥。旧测试版的个人密钥不能用作公钥。升级时移出 `config/bandwidthoptimizer-chat-client.key`，安装服务器公钥。原 `players` 名单已取消，`enabled = true` 对全服生效。
+
+BO 用 Ed25519 验证服务器身份，使用临时 X25519 密钥协商和双向 AES-GCM 保护 PLAY 阶段的原版玩家聊天。服务器可以读取和记录聊天。玩家身份认证、`/login` 等命令、系统消息和其他模组的数据包仍由原有机制处理。
+
 ## 兼容性
 
 已测试整合包：

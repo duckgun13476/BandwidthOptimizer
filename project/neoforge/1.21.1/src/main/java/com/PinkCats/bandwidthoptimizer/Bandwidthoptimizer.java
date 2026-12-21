@@ -1,6 +1,7 @@
 package com.PinkCats.bandwidthoptimizer;
 
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportRuntimeGuard;
+import com.PinkCats.bandwidthoptimizer.chat.ChatEncryption;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportNetworkChannel;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.zstd.ZstdRuntimeSupport;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCaptureRuntimeConfig;
@@ -73,6 +74,7 @@ public class Bandwidthoptimizer {
         ServerBoLogExportNetworkChannel.register();
         PacketClassTraceNetworkChannel.setModEventBus(modEventBus);
         PacketClassTraceNetworkChannel.register();
+        ChatEncryption.register(modEventBus, modContainer);
         NeoForge.EVENT_BUS.register(this);
         modEventBus.addListener(this::commonSetup);
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);

@@ -18,11 +18,13 @@
     "minecraft.ClientboundMoveEntityPacketAccessor",
     "minecraft.EntityLevelAccessor",
     "minecraft.ConnectionAccessor",
+    "minecraft.ChatDisconnectAccessor",
     "minecraft.ConnectionBandwidthStatsMixin",
     "minecraft.ConnectionSendBoundaryMixin",
     "minecraft.InternetProbeFrameDecoderMixin",
     "minecraft.PacketOutPipeMixin",
     "minecraft.PacketInPipeMixin",
+    "minecraft.PlayerListChatEncryptionMixin",
     "minecraft.ServerGamePacketListenerImplAccessor",
     "minecraft.ServerKeepAliveTimeoutBoundaryMixin",
     "watut.WatutPlayerStatusManagerServerMixin"

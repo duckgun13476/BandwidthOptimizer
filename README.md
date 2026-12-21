@@ -180,6 +180,20 @@ Fabric clients read `[client-chunk-cache]` in `config/bandwidthoptimizer-client.
 The default memory budget is 110 MiB. Recycling starts when less than 10 MiB
 remains. The disk budget defaults to 256 MiB, with backups enabled every 600 seconds.
 
+### Optional chat encryption on NeoForge 1.21.1
+
+When enabled, all remote players need the same compatible BO build. Everyone installs the same server public key. Each connection negotiates independent chat keys.
+
+1. Set `enabled = true` in the server's `config/bandwidthoptimizer-chat.toml` (off by default) and restart the server.
+2. The first enabled startup creates `config/bandwidthoptimizer/server-private.key` and `config/bandwidthoptimizer/server-public.key`. **Keep the private key on the server and back it up securely.** Distribute the public key through a trusted modpack or a separate trusted channel. Verify its source on first install and on every replacement.
+3. Players put `server-public.key` in `config/bandwidthoptimizer/` in a dedicated client instance, leave `clientEnabled = true`, and restart the game. This instance requires that identity for all remote connections. Chat displays “[BO] Authenticated. Player chat between you and the server is encrypted.”
+
+Messages sent before authentication are blocked. Send them again after confirmation. A missing public key, an identity mismatch or a 15-second authentication timeout disconnects the client. Check the public key and connection with the administrator. Once you confirm the server allows ordinary chat, set `clientEnabled = false` in the client's `config/bandwidthoptimizer-chat.toml` and reconnect. Keep the public key. Server admins can disable encryption with `enabled = false` and a restart.
+
+The server reuses its identity on restart. Restore a matching backup if one file is missing or the pair is inconsistent. To rotate the identity, stop the server, securely move both files aside, restart and distribute the new public key to everyone. When upgrading from the personal-key test build, move `config/bandwidthoptimizer-chat-client.key` aside and install the server public key. The old `players` list is retired. Enabling encryption now covers the whole server.
+
+BO authenticates the server with Ed25519 and uses ephemeral X25519 key agreement and directional AES-GCM encryption for vanilla player chat during PLAY. The server can read and log chat. Player authentication, commands such as `/login`, system messages and mod-specific packets retain their existing handling.
+
 ## Compatibility
 
 Tested modpacks:

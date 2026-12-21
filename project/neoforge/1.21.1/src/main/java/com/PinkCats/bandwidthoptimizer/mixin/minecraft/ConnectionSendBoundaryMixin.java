@@ -1,5 +1,8 @@
 package com.PinkCats.bandwidthoptimizer.mixin.minecraft;
 
+import com.PinkCats.bandwidthoptimizer.chat.ChatEncryption;
+import net.minecraft.network.chat.Component;
+
 import com.PinkCats.bandwidthoptimizer.chunk.integration.transport.ChunkTransportBoundaryController;
 import com.PinkCats.bandwidthoptimizer.channel.bypass.ChannelTransportBypassRankLogger;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportControlPlane;
@@ -18,6 +21,7 @@ import net.minecraft.network.PacketListener;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.ProtocolInfo;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -29,6 +33,16 @@ public abstract class ConnectionSendBoundaryMixin {
 
     @Shadow
     private Channel channel;
+
+    @Inject(method = "handleDisconnection", at = @At("HEAD"))
+    private void bandwidthoptimizer$explainInterruptedChatLogin(CallbackInfo ci) {
+        Connection connection = (Connection) (Object) this;
+        if (channel != null && !channel.isOpen() && connection.getReceiving() == PacketFlow.CLIENTBOUND
+                && connection.getDisconnectionDetails() == null && ChatEncryption.awaitingServerProof(channel)) {
+            ((ChatDisconnectAccessor) connection).bandwidthoptimizer$setChatDisconnectReason(
+                    new DisconnectionDetails(Component.translatable("disconnect.bandwidthoptimizer.chat_interrupted")));
+        }
+    }
 
     // Chunk send
     @Inject(method = "sendPacket", at = @At("HEAD"), cancellable = true)
