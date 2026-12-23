@@ -51,7 +51,8 @@ public final class ChatEncryptionConfig {
         if (client) ChatEncryption.initClient(FMLPaths.CONFIGDIR.get(), clientEnabled::get);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.server.ServerStartingEvent event) ->
-                        ChatEncryption.startServer(FMLPaths.CONFIGDIR.get(), enabled.get()));
+                        ChatEncryption.startServer(FMLPaths.CONFIGDIR.get(), enabled.get(),
+                                event.getServer().isDedicatedServer()));
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.server.ServerStoppedEvent event) -> ChatEncryption.stopServer());
     }

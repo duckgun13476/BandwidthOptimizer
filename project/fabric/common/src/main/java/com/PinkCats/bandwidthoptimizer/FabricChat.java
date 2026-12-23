@@ -11,7 +11,8 @@ final class FabricChat {
 
     static void registerServer() {
         ServerLifecycleEvents.SERVER_STARTING.register(server ->
-                ChatEncryption.startServer(FabricLoader.getInstance().getConfigDir(), Config.requireChat));
+                ChatEncryption.startServer(FabricLoader.getInstance().getConfigDir(), Config.requireChat,
+                        server.isDedicatedServer()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> ChatEncryption.stopServer());
     }
 

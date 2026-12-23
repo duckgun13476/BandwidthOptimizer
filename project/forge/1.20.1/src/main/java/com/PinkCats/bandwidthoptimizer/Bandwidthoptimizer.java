@@ -77,7 +77,8 @@ public class Bandwidthoptimizer {
             ChatEncryption.initClient(FMLPaths.CONFIGDIR.get(), Config.CHAT_CLIENT_ENABLED::get);
         }
         MinecraftForge.EVENT_BUS.addListener((ServerStartingEvent event) ->
-                ChatEncryption.startServer(FMLPaths.CONFIGDIR.get(), Config.CHAT_ENABLED.get()));
+                ChatEncryption.startServer(FMLPaths.CONFIGDIR.get(), Config.CHAT_ENABLED.get(),
+                        event.getServer().isDedicatedServer()));
         MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> ChatEncryption.stopServer());
         modEventBus.addListener(this::commonSetup);
         ForgeModLoadingContextCompat.registerConfig(modLoadingContext, ModConfig.Type.COMMON, Config.SPEC);

@@ -38,7 +38,8 @@ public final class ChatEncryption {
     private static final AttributeKey<Session> SESSION = AttributeKey.valueOf("bandwidthoptimizer.encrypted_chat");
     private static final Component REQUIRED = ComponentCompat.translatable("disconnect.bandwidthoptimizer.chat_encryption_required");
 
-    private static volatile PrivateKey serverIdentity;
+    private static Path serverIdentityDirectory;
+    private static PrivateKey serverIdentity;
     private static volatile PublicKey clientKey;
     private static BooleanSupplier clientEnabled;
 
@@ -53,22 +54,34 @@ public final class ChatEncryption {
         }
     }
 
-    public static void startServer(Path directory, boolean enabled) {
+    public static synchronized void startServer(Path directory, boolean enabled, boolean dedicated) {
+        serverIdentity = null;
+        serverIdentityDirectory = enabled ? directory : null;
+        if (dedicated) serverIdentityForRemotePlayer();
+    }
+
+    private static synchronized PrivateKey serverIdentityForRemotePlayer() {
+        if (serverIdentityDirectory == null) return null;
         try {
-            serverIdentity = enabled ? ChatKeys.loadServerIdentity(directory) : null;
+            if (serverIdentity == null) {
+                serverIdentity = ChatKeys.loadServerIdentity(serverIdentityDirectory);
+            }
+            return serverIdentity;
         } catch (IOException | GeneralSecurityException e) {
             throw new IllegalStateException("Could not load the BO server chat keys", e);
         }
     }
 
-    public static void stopServer() {
+    public static synchronized void stopServer() {
+        serverIdentityDirectory = null;
         serverIdentity = null;
     }
 
     // The login packet opens PLAY on every loader. Enqueue HELLO after that packet, never before it.
     private static void beginLogin(Channel channel) {
-        PrivateKey identity = serverIdentity;
-        if (identity == null || !(channel.remoteAddress() instanceof InetSocketAddress)) return;
+        if (!(channel.remoteAddress() instanceof InetSocketAddress)) return;
+        PrivateKey identity = serverIdentityForRemotePlayer();
+        if (identity == null) return;
         Session session = new Session();
         channel.attr(SESSION).set(session);
         Connection connection = channel.pipeline().get(Connection.class);
@@ -130,7 +143,8 @@ public final class ChatEncryption {
         boolean handled = false;
         for (int index = start; index < output.size();) {
             Object packet = output.get(index);
-            if (!server && packet instanceof ClientboundLoginPacket && clientKey != null) {
+            if (!server && packet instanceof ClientboundLoginPacket && clientKey != null
+                    && channel.remoteAddress() instanceof InetSocketAddress) {
                 // A new backend may reuse the client socket. A protected client still requires a fresh proof.
                 Session next = clientEnabled.getAsBoolean() ? new Session() : null;
                 channel.attr(SESSION).set(next);
