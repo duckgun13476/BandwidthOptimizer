@@ -1,3 +1,21 @@
+#### v5.11.36.180-release
+
+Hotfix: Fixed singleplayer worlds failing to open when chat encryption is enabled and the client only has a server public key. Remote LAN players still authenticate when the host requires encrypted chat.
+
+#### v5.11.36.179-release
+
+1. Extended optional player chat encryption and `/bo chat status` to all supported builds.
+2. Reset transport state during backend reconfiguration on Minecraft 1.21.1 and 26.x.
+3. Organized existing configuration sections across loaders, with `[debug]` last.
+4. Reduced out-of-order chunk delivery under cache pressure. Includes the fixes from 5.11.36.178.
+
+#### v5.11.36.178-release
+
+1. Added optional player chat encryption for NeoForge 1.21.1. Check with `/bo chat status`.
+2. Fixed backend switching issues and delayed Sable block updates.
+3. Optimized recipe caching, packet recovery and chunk transfers.
+4. Simplified configuration and automatically organized existing settings.
+
 #### v5.10.35.170-release
 
 1. Add BandwidthOptimizer support for NeoForge 26.3.
