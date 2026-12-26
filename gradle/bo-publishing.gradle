@@ -366,31 +366,95 @@ ext.boPublishHttpTimeoutMillis = {
     return (project.findProperty('bo_publish_remote_check_timeout_ms')?.toString()?.trim() ?: '20000') as int
 }
 
+ext.boPublishConnectTimeoutMillis = {
+    return (project.findProperty('bo_publish_connect_timeout_ms')?.toString()?.trim() ?: String.valueOf(Math.max(boPublishHttpTimeoutMillis(), 30000))) as int
+}
+
+ext.boPublishMaxRetries = {
+    return Math.max(1, (project.findProperty('bo_publish_retry_attempts')?.toString()?.trim() ?: '3') as int)
+}
+
+ext.boIsTransientConnectFailure = { Throwable error ->
+    Throwable cur = error
+    while (cur != null) {
+        if (cur instanceof IllegalStateException && (cur.message ?: '').startsWith('POST_SEND_TIMEOUT:')) {
+            return false
+        }
+        if (cur instanceof java.net.ConnectException || cur instanceof java.net.UnknownHostException) {
+            return true
+        }
+        if (cur instanceof java.net.SocketTimeoutException) {
+            String msg = (cur.message ?: '').toLowerCase(Locale.ROOT)
+            if (msg.contains('connect')) {
+                return true
+            }
+        }
+        cur = cur.cause
+    }
+    return false
+}
+
+ext.boIsTransientIdempotentReadFailure = { Throwable error ->
+    if (boIsTransientConnectFailure(error)) {
+        return true
+    }
+    Throwable cur = error
+    while (cur != null) {
+        if (cur instanceof java.net.SocketTimeoutException
+                || cur instanceof javax.net.ssl.SSLException
+                || cur instanceof java.io.EOFException) {
+            return true
+        }
+        cur = cur.cause
+    }
+    return false
+}
+
 ext.boUrlEncode = { String value ->
     return URLEncoder.encode(value, 'UTF-8')
 }
 
-// Only an explicit 401 is retried by this wrapper. Do not replay an unknown result.
-ext.boRetryUnauthorized = { Closure request ->
+// Retries explicit HTTP 401 and, when idempotent=true, transient connect/read timeouts.
+// For non-idempotent POST uploads, ONLY pre-connect failures (before request bytes are sent) may be retried.
+ext.boRetryPublishRequest = { boolean idempotent, String operationLabel, Closure request ->
+    int maxAttempts = boPublishMaxRetries()
+    long backoffMs = (project.findProperty('bo_publish_retry_backoff_ms')?.toString()?.trim() ?: '1500') as long
     for (int attempt = 1; ; attempt++) {
         try {
             return request.call()
         } catch (java.net.HttpRetryException failure) {
-            if (failure.responseCode() != 401) throw failure
-            if (attempt == 3) {
+            if (failure.responseCode() != 401 || attempt >= maxAttempts) {
                 throw new GradleException(failure.message, failure)
             }
+            println "${operationLabel}: HTTP 401 on attempt ${attempt}/${maxAttempts}, retrying in ${backoffMs * attempt}ms..."
+        } catch (Throwable failure) {
+            boolean retryable = idempotent ? boIsTransientIdempotentReadFailure(failure) : boIsTransientConnectFailure(failure)
+            if (!retryable || attempt >= maxAttempts) {
+                if (!idempotent && !retryable) {
+                    throw new GradleException(
+                            "${operationLabel} failed after request transmission (${failure.class.simpleName}: ${failure.message}). " +
+                                    "Do NOT blindly re-upload; inspect remote receipt and update/publish-ledger.json first.",
+                            failure
+                    )
+                }
+                throw new GradleException("${operationLabel} failed after ${attempt}/${maxAttempts} attempt(s): ${failure.message}", failure)
+            }
+            println "${operationLabel}: transient ${failure.class.simpleName} (${failure.message}) on attempt ${attempt}/${maxAttempts}, retrying in ${backoffMs * attempt}ms..."
         }
-        Thread.sleep(1000L * attempt)
+        Thread.sleep(Math.max(10L, backoffMs * attempt))
     }
 }
 
+ext.boRetryUnauthorized = { Closure request ->
+    return boRetryPublishRequest(true, "Publishing request for ${project.path}", request)
+}
+
 ext.boHttpGetJson = { String url, Map<String, String> headers = [:], boolean notFoundAsNull = false ->
-    boRetryUnauthorized {
+    boRetryPublishRequest(true, "GET ${url} (${project.path})") {
         HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection()
         try {
             connection.setRequestMethod('GET')
-            connection.setConnectTimeout(boPublishHttpTimeoutMillis())
+            connection.setConnectTimeout(boPublishConnectTimeoutMillis())
             connection.setReadTimeout(boPublishHttpTimeoutMillis())
             connection.setRequestProperty('Accept', 'application/json')
             connection.setRequestProperty('User-Agent', boPublishUserAgent())
@@ -627,7 +691,7 @@ ext.boWriteMultipartFilePart = { OutputStream output, String boundary, String na
 }
 
 ext.boUploadCurseForgeFile = {
-    boRetryUnauthorized {
+    boRetryPublishRequest(false, "CurseForge upload for ${project.path}") {
         String token = boReadCurseForgeUploadApiToken()
         if (token == null || token.trim().isEmpty()) {
             throw new GradleException("Missing CF_TOKEN for CurseForge upload in ${project.path}")
@@ -638,15 +702,19 @@ ext.boUploadCurseForgeFile = {
         String uploadUrl = "${endpoint}/api/projects/${boUrlEncode(curseforge_id.toString())}/upload-file"
         String boundary = "bo-cf-${System.currentTimeMillis()}-${Math.abs(new Random().nextInt())}"
         HttpURLConnection connection = (HttpURLConnection) URI.create(uploadUrl).toURL().openConnection()
+        boolean requestBodyStarted = false
         try {
             connection.setRequestMethod('POST')
-            connection.setConnectTimeout(boPublishHttpTimeoutMillis())
+            connection.setConnectTimeout(boPublishConnectTimeoutMillis())
             connection.setReadTimeout(Math.max(boPublishHttpTimeoutMillis(), 180000))
             connection.setDoOutput(true)
             connection.setRequestProperty('X-Api-Token', token.trim())
             connection.setRequestProperty('User-Agent', boPublishUserAgent())
             connection.setRequestProperty('Content-Type', "multipart/form-data; boundary=${boundary}")
 
+            // Establish TCP/TLS handshake explicitly before writing body so connect timeouts are cleanly retryable.
+            connection.connect()
+            requestBodyStarted = true
             connection.outputStream.withCloseable { OutputStream output ->
                 boWriteMultipartTextPart(output, boundary, 'metadata', JsonOutput.toJson(boReadCurseForgeUploadMetadata()), 'application/json; charset=UTF-8')
                 boWriteMultipartFilePart(output, boundary, 'file', artifactFile)
@@ -662,9 +730,63 @@ ext.boUploadCurseForgeFile = {
                 throw new GradleException("CurseForge upload failed for ${project.path}: POST ${uploadUrl} returned HTTP ${responseCode}${bodySummary.isEmpty() ? '' : " (${bodySummary})"}")
             }
             return body.trim().isEmpty() ? [:] : new JsonSlurper().parseText(body)
+        } catch (java.net.SocketTimeoutException ste) {
+            if (requestBodyStarted) {
+                throw new IllegalStateException("POST_SEND_TIMEOUT: Read timed out after uploading CurseForge payload: ${ste.message}")
+            }
+            throw ste
         } finally {
             connection.disconnect()
         }
+    }
+}
+
+tasks.register('runPublishNetworkRetryRegression') {
+    group = 'verification'
+    description = 'Verifies idempotent GET retries on transient timeouts while non-idempotent POST retries only before connect.'
+
+    doLast {
+        int getAttempts = 0
+        def getResult = boRetryPublishRequest(true, 'regression-get') {
+            getAttempts++
+            if (getAttempts == 1) {
+                throw new java.net.SocketTimeoutException('Connect timed out')
+            }
+            if (getAttempts == 2) {
+                throw new java.net.SocketTimeoutException('Read timed out')
+            }
+            return [ok: true, attempts: getAttempts]
+        }
+        if (getAttempts != 3 || !getResult.ok) {
+            throw new GradleException("Expected GET retry to succeed on attempt 3, got attempts=${getAttempts}")
+        }
+
+        int postConnectAttempts = 0
+        def postConnectResult = boRetryPublishRequest(false, 'regression-post-connect') {
+            postConnectAttempts++
+            if (postConnectAttempts < 2) {
+                throw new java.net.SocketTimeoutException('Connect timed out')
+            }
+            return [id: 12345]
+        }
+        if (postConnectAttempts != 2 || postConnectResult.id != 12345) {
+            throw new GradleException("Expected pre-connect POST retry to succeed on attempt 2, got ${postConnectAttempts}")
+        }
+
+        int postAfterSendAttempts = 0
+        boolean rejectedReplay = false
+        try {
+            boRetryPublishRequest(false, 'regression-post-after-send') {
+                postAfterSendAttempts++
+                throw new IllegalStateException('POST_SEND_TIMEOUT: Read timed out after uploading CurseForge payload')
+            }
+        } catch (GradleException expected) {
+            rejectedReplay = expected.message.contains('inspect remote receipt')
+        }
+        if (!rejectedReplay || postAfterSendAttempts != 1) {
+            throw new GradleException("Expected post-send POST timeout to abort without replay, attempts=${postAfterSendAttempts}")
+        }
+        println 'Publish network retry regression passed (GET transient retry + pre-connect POST retry + post-send no-replay)'
     }
 }
 
