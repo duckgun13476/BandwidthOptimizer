@@ -1,8 +1,8 @@
 package com.PinkCats.bandwidthoptimizer.channel.algorithm.zstd;
 
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.ChannelTransportPayloadLimits;
-import io.netty.buffer.Unpooled;
-import net.minecraft.network.FriendlyByteBuf;
+
+import java.util.Arrays;
 
 // Streaming handler
 final class ChannelStreamingPacketCodec {
@@ -15,13 +15,17 @@ final class ChannelStreamingPacketCodec {
     static byte[] encodeFramedPacket(byte[] packetBytes) {
         int packetLength = packetBytes.length;
         int framedLength = framedPacketLength(packetLength);
-        int batchLength = 1 + varIntSize(packetLength) + packetLength;
         byte[] result = new byte[framedLength];
-        int offset = writeVarInt(result, 0, batchLength);
-        result[offset++] = SINGLE_PACKET_COUNT;
-        offset = writeVarInt(result, offset, packetLength);
+        int offset = writeFramedPacketHeader(result, packetLength);
         System.arraycopy(packetBytes, 0, result, offset, packetLength);
         return result;
+    }
+
+    static int writeFramedPacketHeader(byte[] target, int packetLength) {
+        int batchLength = 1 + varIntSize(packetLength) + packetLength;
+        int offset = writeVarInt(target, 0, batchLength);
+        target[offset++] = SINGLE_PACKET_COUNT;
+        return writeVarInt(target, offset, packetLength);
     }
 
     static int framedPacketLength(int packetLength) {
@@ -39,35 +43,49 @@ final class ChannelStreamingPacketCodec {
     }
 
     static byte[] decodeSinglePacketBatch(byte[] packetBatchBytes) {
-        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.wrappedBuffer(packetBatchBytes));
-        try {
-            int packetCount = buffer.readVarInt();
-            if (packetCount != SINGLE_PACKET_COUNT) {
-                throw new IllegalStateException("Expected exactly one packet in channel transport batch, got " + packetCount);
-            }
+        return decodeSinglePacketBatch(packetBatchBytes, 0, packetBatchBytes.length);
+    }
 
-            int packetLength = buffer.readVarInt();
-            if (packetLength < 0
-                    || packetLength > MAX_DECODED_PACKET_BATCH_BYTES
-                    || packetLength > buffer.readableBytes()) {
-                throw new IllegalStateException("Channel transport packet length out of range: " + packetLength);
-            }
-            byte[] packetBytes = new byte[packetLength];
-            buffer.readBytes(packetBytes);
-            if (buffer.isReadable()) {
-                throw new IllegalStateException("Channel transport batch left unexpected trailing bytes: " + buffer.readableBytes());
-            }
-            return packetBytes;
-        } finally {
-            buffer.release();
+    static byte[] decodeFramedPacket(byte[] data, int size) {
+        VarIntRead batch = tryReadVarInt(data, 0, size);
+        if (batch == null || batch.value() > size - batch.nextIndex()) {
+            throw new IllegalStateException("Channel streaming zstd decode produced no complete packet frame");
         }
+        if (batch.value() < 0 || batch.value() > MAX_DECODED_PACKET_BATCH_BYTES) {
+            throw new IllegalStateException("Channel streaming packet batch length out of range: " + batch.value());
+        }
+        int trailing = size - batch.nextIndex() - batch.value();
+        if (trailing != 0) {
+            throw new IllegalStateException("Channel streaming frame left trailing decoded bytes: " + trailing);
+        }
+        return decodeSinglePacketBatch(data, batch.nextIndex(), size);
+    }
+
+    private static byte[] decodeSinglePacketBatch(byte[] data, int start, int end) {
+        VarIntRead count = tryReadVarInt(data, start, end);
+        if (count == null || count.value() != SINGLE_PACKET_COUNT) {
+            throw new IllegalStateException("Expected exactly one packet in channel transport batch");
+        }
+        VarIntRead length = tryReadVarInt(data, count.nextIndex(), end);
+        if (length == null || length.value() < 0 || length.value() > MAX_DECODED_PACKET_BATCH_BYTES
+                || length.value() > end - length.nextIndex()) {
+            throw new IllegalStateException("Channel transport packet length out of range");
+        }
+        int trailing = end - length.nextIndex() - length.value();
+        if (trailing != 0) {
+            throw new IllegalStateException("Channel transport batch left unexpected trailing bytes: " + trailing);
+        }
+        return Arrays.copyOfRange(data, length.nextIndex(), end);
     }
 
     static VarIntRead tryReadVarInt(byte[] data) {
+        return tryReadVarInt(data, 0, data.length);
+    }
+
+    private static VarIntRead tryReadVarInt(byte[] data, int index, int end) {
         int value = 0;
         int bitShift = 0;
-        int index = 0;
-        while (index < data.length) {
+        while (index < end) {
             int nextByte = data[index++] & 0xFF;
             value |= (nextByte & 0x7F) << bitShift;
             if ((nextByte & 0x80) == 0) {

@@ -2,7 +2,6 @@ package com.PinkCats.bandwidthoptimizer.channel.algorithm.zstd;
 
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.TransportLayer;
 
-import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
@@ -15,7 +14,12 @@ public final class KineticStreamingLayer implements TransportLayer, AutoCloseabl
     private final int compressionLevel;
     private final FrameTermination frameTermination;
     private final ZstdRuntimeBridge.Context zstdContext;
-    private byte[] pendingDecodedBytes = new byte[0];
+    private static final int MAX_RETAINED_BYTES = 256 * 1024;
+    private static final byte[] EMPTY = new byte[0];
+
+    private final byte[] header = new byte[11]; // Two VarInts and the single-packet count.
+    private byte[] output = EMPTY;
+    private int outputSize;
     private ByteBuffer sourceWorkspace;
     private ByteBuffer targetWorkspace;
 
@@ -32,52 +36,59 @@ public final class KineticStreamingLayer implements TransportLayer, AutoCloseabl
 
     @Override
     public byte[] encode(byte[] inputBytes) {
-        byte[] safeInputBytes = bytesOrEmpty(inputBytes);
-        byte[] framedPacketBytes = ChannelStreamingPacketCodec.encodeFramedPacket(safeInputBytes);
-        return compressStreaming(framedPacketBytes);
+        byte[] input = bytesOrEmpty(inputBytes);
+        ChannelStreamingPacketCodec.framedPacketLength(input.length);
+        int headerLength = ChannelStreamingPacketCodec.writeFramedPacketHeader(header, input.length);
+        try {
+            compressStreaming(input, headerLength);
+            return Arrays.copyOf(output, outputSize);
+        } finally {
+            releaseOutput();
+        }
     }
 
     @Override
     public byte[] decode(byte[] inputBytes) {
         try {
-            byte[] safeInputBytes = bytesOrEmpty(inputBytes);
-            appendDecodedBytes(decompressStreaming(safeInputBytes));
-            byte[] nextPacketBatch = extractNextPacketBatch();
-            if (nextPacketBatch == null) {
-                throw new IllegalStateException("Channel streaming zstd decode produced no complete packet frame");
-            }
-            rejectTrailingDecodedBytesAfterFrame();
-            return ChannelStreamingPacketCodec.decodeSinglePacketBatch(nextPacketBatch);
+            decompressStreaming(bytesOrEmpty(inputBytes));
+            // One carrier must contain exactly one frame. Never read stale workspace capacity.
+            return ChannelStreamingPacketCodec.decodeFramedPacket(output, outputSize);
         } catch (RuntimeException exception) {
-            resetAfterDecodeFailure();
+            reset();
             throw exception;
+        } finally {
+            releaseOutput();
         }
     }
 
     @Override
     public void reset() {
         this.zstdContext.reset(this.compressionLevel);
-        this.pendingDecodedBytes = new byte[0];
+        releaseOutput();
     }
 
     @Override
     public void close() {
-        this.pendingDecodedBytes = new byte[0];
+        output = EMPTY;
+        outputSize = 0;
         this.zstdContext.close();
     }
 
-    // Decode failures must not poison the next carrier.
-    private void resetAfterDecodeFailure() {
-        reset();
+    private void releaseOutput() {
+        outputSize = 0;
+        if (output.length > MAX_RETAINED_BYTES) {
+            output = EMPTY;
+        }
     }
 
-    // This function compresses one framed packet batch into a complete zstd stream chunk.
-    private byte[] compressStreaming(byte[] inputBytes) {
+    private void compressStreaming(byte[] inputBytes, int headerLength) {
         ByteBuffer sourceBuffer = sourceWorkspace();
         ByteBuffer targetBuffer = targetWorkspace();
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        int inputOffset = 0;
-        clearToEmpty(sourceBuffer);
+        sourceBuffer.clear();
+        sourceBuffer.put(header, 0, headerLength);
+        int inputOffset = Math.min(sourceBuffer.remaining(), inputBytes.length);
+        sourceBuffer.put(inputBytes, 0, inputOffset);
+        sourceBuffer.flip();
 
         while (inputOffset < inputBytes.length || sourceBuffer.hasRemaining()) {
             if (!sourceBuffer.hasRemaining()) {
@@ -89,7 +100,7 @@ public final class KineticStreamingLayer implements TransportLayer, AutoCloseabl
                     sourceBuffer,
                     ZstdRuntimeBridge.StreamDirective.CONTINUE
             );
-            writeBuffer(output, targetBuffer);
+            appendOutput(targetBuffer);
         }
 
         clearToEmpty(sourceBuffer);
@@ -102,20 +113,17 @@ public final class KineticStreamingLayer implements TransportLayer, AutoCloseabl
                             ? ZstdRuntimeBridge.StreamDirective.FLUSH
                             : ZstdRuntimeBridge.StreamDirective.END
             );
-            writeBuffer(output, targetBuffer);
+            appendOutput(targetBuffer);
             if (flushed) {
                 break;
             }
         }
-
-        return output.toByteArray();
     }
 
     // This function inflates one transport body into newly produced clear-text bytes.
-    private byte[] decompressStreaming(byte[] inputBytes) {
+    private void decompressStreaming(byte[] inputBytes) {
         ByteBuffer sourceBuffer = sourceWorkspace();
         ByteBuffer targetBuffer = targetWorkspace();
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
         int inputOffset = 0;
         clearToEmpty(sourceBuffer);
 
@@ -126,8 +134,8 @@ public final class KineticStreamingLayer implements TransportLayer, AutoCloseabl
             targetBuffer.clear();
             this.zstdContext.decompressDirectByteBufferStream(targetBuffer, sourceBuffer);
             int writtenBytes = targetBuffer.position();
-            writeBuffer(output, targetBuffer);
-            ensureDecodedSizeWithinLimit(output);
+            appendOutput(targetBuffer);
+            ensureDecodedSizeWithinLimit();
             // A full direct output buffer can leave decoded bytes pending after input is consumed.
             while (inputOffset >= inputBytes.length
                     && !sourceBuffer.hasRemaining()
@@ -138,12 +146,10 @@ public final class KineticStreamingLayer implements TransportLayer, AutoCloseabl
                 if (writtenBytes == 0) {
                     break;
                 }
-                writeBuffer(output, targetBuffer);
-                ensureDecodedSizeWithinLimit(output);
+                appendOutput(targetBuffer);
+                ensureDecodedSizeWithinLimit();
             }
         }
-
-        return output.toByteArray();
     }
 
     private ByteBuffer sourceWorkspace() {
@@ -184,81 +190,33 @@ public final class KineticStreamingLayer implements TransportLayer, AutoCloseabl
         return count;
     }
 
-    // This function appends the latest decoded clear-text bytes into the pending buffer.
-    private void appendDecodedBytes(byte[] decodedBytes) {
-        if (decodedBytes.length == 0) {
+    int retainedOutputBytesForTesting() {
+        return output.length;
+    }
+
+    private void ensureDecodedSizeWithinLimit() {
+        if (outputSize > ChannelStreamingPacketCodec.MAX_DECODED_PACKET_BATCH_BYTES) {
+            throw new IllegalStateException("Channel streaming decoded bytes out of range: " + outputSize);
+        }
+    }
+
+    private void appendOutput(ByteBuffer buffer) {
+        int bytes = buffer.position();
+        if (bytes == 0) {
             return;
         }
-        if (decodedBytes.length > ChannelStreamingPacketCodec.MAX_DECODED_PACKET_BATCH_BYTES
-                || this.pendingDecodedBytes.length + decodedBytes.length > ChannelStreamingPacketCodec.MAX_DECODED_PACKET_BATCH_BYTES) {
-            throw new IllegalStateException("Channel streaming pending decoded bytes out of range");
+        int required = Math.addExact(outputSize, bytes);
+        if (required > output.length) {
+            output = Arrays.copyOf(output, Math.max(required, output.length * 2));
         }
-
-        byte[] mergedBytes = Arrays.copyOf(this.pendingDecodedBytes, this.pendingDecodedBytes.length + decodedBytes.length);
-        System.arraycopy(decodedBytes, 0, mergedBytes, this.pendingDecodedBytes.length, decodedBytes.length);
-        this.pendingDecodedBytes = mergedBytes;
-    }
-
-    // This function tries to cut the next complete packet batch from the pending clear-text buffer.
-    private byte[] extractNextPacketBatch() {
-        if (this.pendingDecodedBytes.length == 0) {
-            return null;
-        }
-
-        ChannelStreamingPacketCodec.VarIntRead lengthRead = ChannelStreamingPacketCodec.tryReadVarInt(this.pendingDecodedBytes);
-        if (lengthRead == null) {
-            return null;
-        }
-
-        int packetBatchLength = lengthRead.value();
-        int packetBatchStart = lengthRead.nextIndex();
-        int packetBatchEnd = packetBatchStart + packetBatchLength;
-        if (packetBatchLength < 0 || packetBatchLength > ChannelStreamingPacketCodec.MAX_DECODED_PACKET_BATCH_BYTES) {
-            throw new IllegalStateException("Channel streaming packet batch length out of range: " + packetBatchLength);
-        }
-        if (packetBatchEnd > this.pendingDecodedBytes.length) {
-            return null;
-        }
-
-        byte[] packetBatchBytes = Arrays.copyOfRange(this.pendingDecodedBytes, packetBatchStart, packetBatchEnd);
-        this.pendingDecodedBytes = Arrays.copyOfRange(this.pendingDecodedBytes, packetBatchEnd, this.pendingDecodedBytes.length);
-        return packetBatchBytes;
-    }
-
-    // One transport body may deliver only one clear-text frame.
-    private void rejectTrailingDecodedBytesAfterFrame() {
-        int trailingBytes = this.pendingDecodedBytes.length;
-        if (trailingBytes <= 0) {
-            return;
-        }
-
-        this.pendingDecodedBytes = new byte[0];
-        throw new IllegalStateException("Channel streaming frame left trailing decoded bytes: " + trailingBytes);
-    }
-
-
-    private static void ensureDecodedSizeWithinLimit(ByteArrayOutputStream output) {
-        if (output.size() > ChannelStreamingPacketCodec.MAX_DECODED_PACKET_BATCH_BYTES) {
-            throw new IllegalStateException("Channel streaming decoded bytes out of range: " + output.size());
-        }
-    }
-
-    // This function copies the written part of a direct ByteBuffer into the output stream.
-    private static void writeBuffer(ByteArrayOutputStream output, ByteBuffer buffer) {
-        int writtenBytes = buffer.position();
-        if (writtenBytes <= 0) {
-            return;
-        }
-
-        byte[] chunkBytes = new byte[writtenBytes];
         buffer.flip();
-        buffer.get(chunkBytes);
-        output.write(chunkBytes, 0, chunkBytes.length);
+        buffer.get(output, outputSize, bytes);
+        outputSize = required;
     }
 
     // Framing/workspaces consume borrowed input synchronously and own their output.
     private static byte[] bytesOrEmpty(byte[] sourceBytes) {
-        return sourceBytes == null ? new byte[0] : sourceBytes;
+        return sourceBytes == null ? EMPTY : sourceBytes;
     }
 
     public enum FrameTermination {

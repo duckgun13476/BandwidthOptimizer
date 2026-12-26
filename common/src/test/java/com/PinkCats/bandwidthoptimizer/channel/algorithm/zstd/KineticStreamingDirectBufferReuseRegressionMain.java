@@ -16,7 +16,28 @@ public final class KineticStreamingDirectBufferReuseRegressionMain {
         byte[] payload = payload();
         verifyLargeFramesReuseOneWorkspace(payload);
         verifyIndependentRecoveryResetsSafely(payload);
+        verifyOutputOwnershipAndRelease();
         System.out.println("direct-buffer-reuse: passed");
+    }
+
+    private static void verifyOutputOwnershipAndRelease() {
+        for (var mode : KineticStreamingLayer.FrameTermination.values()) {
+            try (var encoder = new KineticStreamingLayer(4, mode);
+                 var decoder = new KineticStreamingLayer(4, mode)) {
+                byte[] large = new byte[512 * 1024];
+                new java.util.Random(123).nextBytes(large);
+                byte[] first = encoder.encode(large);
+                byte[] original = first.clone();
+                byte[] restored = decoder.decode(first);
+                require(encoder.retainedOutputBytesForTesting() == 0, "large encoded output retained");
+                require(decoder.retainedOutputBytesForTesting() == 0, "large decoded output retained");
+                for (int size : new int[] { 65529, 65536, 128, 1, 0 }) {
+                    byte[] sample = Arrays.copyOf(large, size);
+                    require(Arrays.equals(sample, decoder.decode(encoder.encode(sample))), "stale output slice");
+                }
+                require(Arrays.equals(large, restored) && Arrays.equals(first, original), "output aliases workspace");
+            }
+        }
     }
 
     private static void verifyLargeFramesReuseOneWorkspace(byte[] payload) {
