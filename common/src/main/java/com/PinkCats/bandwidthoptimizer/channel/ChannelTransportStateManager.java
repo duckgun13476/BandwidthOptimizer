@@ -2,6 +2,7 @@ package com.PinkCats.bandwidthoptimizer.channel;
 
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import com.PinkCats.bandwidthoptimizer.Config;
+import com.PinkCats.bandwidthoptimizer.chunk.integration.transport.ChunkTransportControlFrameSender;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 import net.minecraft.network.protocol.PacketFlow;
@@ -109,6 +110,7 @@ public final class ChannelTransportStateManager {
         if (channel == null) {
             return;
         }
+        ChunkTransportControlFrameSender.discardPendingAcks(channel);
         ChannelTransportSession existingSession = channel.attr(TRANSPORT_SESSION_KEY).getAndSet(null);
         if (existingSession != null) {
             closeSession(existingSession, reason);

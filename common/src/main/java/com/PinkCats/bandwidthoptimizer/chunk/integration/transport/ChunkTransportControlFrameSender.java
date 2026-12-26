@@ -33,22 +33,129 @@ import com.PinkCats.bandwidthoptimizer.debug.DiagnosticToolRegistry;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandlerContext;
+import io.netty.util.AttributeKey;
+import io.netty.util.concurrent.ScheduledFuture;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.PacketFlow;
 
 import java.io.IOException;
 import java.nio.channels.ClosedChannelException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 public final class ChunkTransportControlFrameSender {
 
     private static final String BOUNDARY_BARRIER_PACKET_CLASS_NAME =
             "bandwidthoptimizer.chunk.transport.BoundaryBarrier";
 
-    // Chunk use or not control
+    private static final AttributeKey<AckBatch> PENDING_ACKS =
+            AttributeKey.valueOf("bandwidthoptimizer:pending_chunk_acks");
+    private static final int MAX_ACKS = 16;
+    private static final int MAX_ACK_BYTES = 1200;
+    private static final int ACK_WINDOW_MILLIS = 16;
+    private static final boolean BATCH_ACKS = Boolean.parseBoolean(
+            System.getProperty("bandwidthoptimizer.chunk.ackBatch.enabled", "true"));
+
     private ChunkTransportControlFrameSender() {}
 
+    // Only the channel event loop appends entries or writes a batch. The timer belongs to
+    // this exact window, not to the next PLAY session that may reuse the same socket.
+    private static final class AckBatch {
+        final ChannelTransportSession session;
+        final List<ChunkHotspotFrame> frames = new ArrayList<>(MAX_ACKS);
+        final List<byte[]> envelopes = new ArrayList<>(MAX_ACKS);
+        final long epoch;
+        final long started;
+        int bytes;
+        ScheduledFuture<?> timer;
+
+        AckBatch(ChannelTransportSession session, long epoch, long started) {
+            this.epoch = epoch;
+            this.session = session;
+            this.started = started;
+        }
+    }
+
+    public static void discardPendingAcks(Channel channel) {
+        AckBatch pending = channel.attr(PENDING_ACKS).getAndSet(null);
+        if (pending != null) {
+            pending.timer.cancel(false);
+        }
+    }
+
+    public static boolean flushPendingAcks(Channel channel) {
+        AckBatch batch = channel.attr(PENDING_ACKS).getAndSet(null);
+        if (batch == null) {
+            return true;
+        }
+        batch.timer.cancel(false);
+        try {
+            // Normal outbound traffic may have closed a streaming epoch during the window.
+            if (ChannelTransportStreamingEpochGate.deferTaskIfClosed(channel, batch.bytes,
+                    () -> writeAckBatch(channel, batch))) {
+                return true;
+            }
+            return writeAckBatch(channel, batch);
+        } catch (RuntimeException failure) {
+            return controlFailure(channel, failure, true);
+        }
+    }
+
+    private static boolean writeAckBatch(Channel channel, AckBatch batch) {
+        try {
+            if (isChannelClosing(channel) || ChannelTransportStateManager.existingSession(channel) != batch.session
+                    || !"PLAY".equalsIgnoreCase(readProtocolName(channel))) {
+                return false;
+            }
+            ChannelHandlerContext encoder = channel.pipeline().context("encoder");
+            if (encoder != null && encoder.handler() instanceof PacketEncoderFlowAccess access
+                    && !access.bandwidthoptimizer$canEncodePlayPayload()) {
+                // Some platforms still report PLAY after the encoder switched to CONFIGURATION.
+                return false;
+            }
+            if (resolveOutboundPacketFlow(encoder) != PacketFlow.SERVERBOUND) {
+                throw new IllegalStateException("Missing PLAY encoder for pending chunk acknowledgements");
+            }
+            return writeControlFrames(channel, PacketFlow.SERVERBOUND, batch.session, batch.frames, batch.envelopes,
+                    0, 0, true, batch.started);
+        } catch (RuntimeException failure) {
+            return controlFailure(channel, failure, true);
+        }
+    }
+
+    private static boolean enqueueAck(Channel channel, ChannelTransportSession session, ChunkHotspotFrame frame,
+                                      byte[] envelope, long started) {
+        AckBatch batch = channel.attr(PENDING_ACKS).get();
+        if (batch != null && batch.bytes + envelope.length > MAX_ACK_BYTES) {
+            if (!flushPendingAcks(channel)) {
+                return false;
+            }
+            batch = null;
+        }
+        if (envelope.length >= MAX_ACK_BYTES) {
+            return writeControlFrames(channel, PacketFlow.SERVERBOUND, session, List.of(frame), List.of(envelope),
+                    0, 0, true, started);
+        }
+        if (batch == null) {
+            AckBatch window = new AckBatch(session, frame.epoch(), started);
+            window.timer = channel.eventLoop().schedule(() -> {
+                if (channel.attr(PENDING_ACKS).get() == window) {
+                    flushPendingAcks(channel);
+                }
+            }, ACK_WINDOW_MILLIS, TimeUnit.MILLISECONDS);
+            channel.attr(PENDING_ACKS).set(window);
+            batch = window;
+        }
+        batch.frames.add(frame);
+        batch.envelopes.add(envelope);
+        batch.bytes += envelope.length;
+        if (batch.frames.size() >= MAX_ACKS || batch.bytes >= MAX_ACK_BYTES) {
+            return flushPendingAcks(channel);
+        }
+        return true;
+    }
 
     public static boolean sendAck(ChannelHandlerContext context, ChunkHotspotFrame sourceFrame, String reason) {
         return sendControlFrame(context, buildControlFrame(ChunkHotspotFrameOp.ACK, sourceFrame, reason));
@@ -578,6 +685,25 @@ public final class ChunkTransportControlFrameSender {
             return false;
         }
 
+        boolean batchAck = BATCH_ACKS && outboundPacketFlow == PacketFlow.SERVERBOUND
+                && frame.operation() == ChunkHotspotFrameOp.ACK && channel.eventLoop().inEventLoop();
+        AckBatch pending = channel.attr(PENDING_ACKS).get();
+        if (pending != null && (!batchAck || pending.epoch != frame.epoch()
+                || pending.session.isOutboundStreamingEpochClosed())) {
+            if (!channel.eventLoop().inEventLoop()) {
+                byte[] copy = payloadBytes == null ? null : payloadBytes.clone();
+                channel.eventLoop().execute(() -> {
+                    if (ChannelTransportStateManager.existingSession(channel) == pending.session) {
+                        sendEnvelopeFrame(channel, frame, copy, logicalPacketBytes, fatalOnFailure);
+                    }
+                });
+                return true;
+            }
+            if (!flushPendingAcks(channel)) {
+                return false;
+            }
+        }
+
         byte[] safePayloadBytes = payloadBytes == null ? new byte[0] : payloadBytes.clone();
         if (ChannelTransportStreamingEpochGate.deferTaskIfClosed(
                 channel,
@@ -603,25 +729,51 @@ public final class ChunkTransportControlFrameSender {
                     ""
             );
             ChannelTransportSession transportSession = ChannelTransportStateManager.getOrCreateSession(channel);
+            // Without streaming, single ACKs benefit from the shared mapping dictionary.
+            // A self-contained batch would pay for the same literals on every flush.
+            if (batchAck && transportSession.isCrossFrameZstdEnabled()) {
+                return enqueueAck(channel, transportSession, frame, encodedEnvelopeBytes, totalStartNanos);
+            }
+            return writeControlFrames(channel, outboundPacketFlow, transportSession, List.of(frame),
+                    List.of(encodedEnvelopeBytes), logicalPacketBytes, safePayloadBytes.length,
+                    fatalOnFailure, totalStartNanos);
+        } catch (Throwable throwable) {
+            return controlFailure(channel, throwable, fatalOnFailure);
+        }
+    }
+
+    private static boolean writeControlFrames(
+            Channel channel, PacketFlow outboundPacketFlow, ChannelTransportSession transportSession,
+            List<ChunkHotspotFrame> frames, List<byte[]> envelopes, int logicalPacketBytes,
+            int payloadBytes, boolean fatalOnFailure, long totalStartNanos
+    ) {
+        try {
+            ChunkHotspotFrame frame = frames.get(0);
+            int envelopeBytes = 0;
+            for (byte[] envelope : envelopes) {
+                envelopeBytes += envelope.length;
+            }
             long wrapStartNanos = ChunkLoadDelayProbe.isEnabled() ? System.nanoTime() : 0L;
             boolean independentFrame = transportSession.isOutboundStreamingEpochClosed();
-            ChannelTransportPacketCodec.WrappedTransportFrame wrappedFrame =
-                    independentFrame
-                            ? ChannelTransportPacketCodec.wrapIndependentBatchPackets(
-                                    transportSession,
-                                    List.of(encodedEnvelopeBytes))
-                            : KineticChannel.processOutboundPacket(transportSession, encodedEnvelopeBytes);
+            ChannelTransportPacketCodec.WrappedTransportFrame wrappedFrame;
+            if (independentFrame) {
+                wrappedFrame = ChannelTransportPacketCodec.wrapIndependentBatchPackets(transportSession, envelopes);
+            } else if (envelopes.size() == 1) {
+                wrappedFrame = KineticChannel.processOutboundPacket(transportSession, envelopes.get(0));
+            } else {
+                wrappedFrame = ChannelTransportPacketCodec.wrapBatchPackets(transportSession, envelopes);
+            }
             ChunkLoadDelayProbe.logStage(
                     channel,
                     frame,
                     "control",
                     "control_transport_wrap",
                     ChunkLoadDelayProbe.elapsedMillisSince(wrapStartNanos),
-                    encodedEnvelopeBytes.length,
+                    envelopeBytes,
                     wrappedFrame == null ? "wrapped=false" : "wrapped=true"
             );
             if (wrappedFrame == null) {
-                return false;
+                throw new IllegalStateException("Cannot wrap chunk control frame");
             }
 
             ChannelTransportSession.StreamingEpochBoundary epochBoundary =
@@ -650,7 +802,7 @@ public final class ChunkTransportControlFrameSender {
                     writeFuture == null ? "future=false" : "future=true"
             );
             if (writeFuture == null) {
-                return false;
+                throw new IllegalStateException("Missing chunk control write future");
             }
             writeFuture.addListener(future -> {
                 if (!future.isSuccess()) {
@@ -665,41 +817,52 @@ public final class ChunkTransportControlFrameSender {
                     }
                 }
             });
-            ChannelTransportTelemetry.recordOutboundWrap(readProtocolName(channel), wrappedFrame);
-            ChunkHotspotStats.recordOutboundFrame(frame, Math.max(logicalPacketBytes, 0), encodedEnvelopeBytes.length);
-            ChunkHotspotVerifyHooks.flushCurrentReport();
-            if (BO_Diag_chunkTransportFrames()) {
-                DiagnosticLog.info(DiagnosticToolRegistry.Tool.CHUNK_TRANSPORT_FRAMES, "event=control_send channel={}, op={}, epoch={}, observedPackets={}, chunk={}, fullVersion={}, payloadHash={}, payloadBytes={}, reason={}",
-                        com.PinkCats.bandwidthoptimizer.channel.ChannelIdentity.longText(channel),
-                        frame.operation().logName(),
-                        frame.epoch(),
-                        frame.observedPacketCount(),
-                        frame.coordinate().logText(),
-                        frame.fullSnapshotVersion(),
-                        shortenHash(frame.payloadHash()),
-                        payloadBytes == null ? 0 : payloadBytes.length,
-                        frame.reason()
-                );
+            if (writeFuture.isDone() && !writeFuture.isSuccess()) {
+                return false;
             }
+            ChannelTransportTelemetry.recordOutboundWrap(readProtocolName(channel), wrappedFrame);
+            for (int i = 0; i < frames.size(); i++) {
+                ChunkHotspotFrame sent = frames.get(i);
+                ChunkHotspotStats.recordOutboundFrame(sent, Math.max(logicalPacketBytes, 0), envelopes.get(i).length);
+                logControlSend(channel, sent, payloadBytes);
+            }
+            ChunkHotspotVerifyHooks.flushCurrentReport();
             ChunkLoadDelayProbe.logStage(
                     channel,
                     frame,
                     "control",
                     "control_send_total",
                     ChunkLoadDelayProbe.elapsedMillisSince(totalStartNanos),
-                    encodedEnvelopeBytes.length,
+                    envelopeBytes,
                     "wireBytes=" + wrappedFrame.transportFrameBytes().length
             );
             return true;
         } catch (Throwable throwable) {
-            if (shouldIgnoreControlFrameSendFailure(channel, throwable)) {
-                return false;
-            }
-            if (fatalOnFailure) {
-                failConnection(channel, "chunk-control-frame-send", throwable);
-            }
-            return false;
+            return controlFailure(channel, throwable, fatalOnFailure);
         }
+    }
+
+    private static void logControlSend(Channel channel, ChunkHotspotFrame frame, int payloadBytes) {
+        if (BO_Diag_chunkTransportFrames()) {
+            DiagnosticLog.info(DiagnosticToolRegistry.Tool.CHUNK_TRANSPORT_FRAMES, "event=control_send channel={}, op={}, epoch={}, observedPackets={}, chunk={}, fullVersion={}, payloadHash={}, payloadBytes={}, reason={}",
+                    com.PinkCats.bandwidthoptimizer.channel.ChannelIdentity.longText(channel),
+                    frame.operation().logName(),
+                    frame.epoch(),
+                    frame.observedPacketCount(),
+                    frame.coordinate().logText(),
+                    frame.fullSnapshotVersion(),
+                    shortenHash(frame.payloadHash()),
+                    payloadBytes,
+                    frame.reason()
+            );
+        }
+    }
+
+    private static boolean controlFailure(Channel channel, Throwable throwable, boolean fatalOnFailure) {
+        if (fatalOnFailure && !shouldIgnoreControlFrameSendFailure(channel, throwable)) {
+            failConnection(channel, "chunk-control-frame-send", throwable);
+        }
+        return false;
     }
 
     private static void failConnection(Channel channel, String stageName, Throwable throwable) {

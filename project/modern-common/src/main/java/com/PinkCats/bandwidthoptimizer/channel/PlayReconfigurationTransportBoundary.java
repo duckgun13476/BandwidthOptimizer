@@ -1,6 +1,7 @@
 package com.PinkCats.bandwidthoptimizer.channel;
 
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.batch.ChannelTransportBatchManager;
+import com.PinkCats.bandwidthoptimizer.chunk.integration.transport.ChunkTransportControlFrameSender;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import net.minecraft.network.protocol.game.ClientboundStartConfigurationPacket;
@@ -22,6 +23,7 @@ public final class PlayReconfigurationTransportBoundary {
 
     public static void beforeOutboundTransition(ChannelHandlerContext context) {
         // Pending PLAY packets still belong to the old protocol and precede the terminal packet.
+        ChunkTransportControlFrameSender.flushPendingAcks(context.channel());
         ChannelTransportBatchManager.flushOutboundBatchNow(context);
     }
 
