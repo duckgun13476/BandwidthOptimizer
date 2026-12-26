@@ -15,6 +15,7 @@ import com.PinkCats.bandwidthoptimizer.experimental.runtime.ExperientServerComma
 import com.PinkCats.bandwidthoptimizer.experimental.watch.ExperientWatchBoundaryRefreshPatchController;
 import com.PinkCats.bandwidthoptimizer.gate.IdleGateNetworkChannel;
 import com.PinkCats.bandwidthoptimizer.gate.IdleGateServerState;
+import com.PinkCats.bandwidthoptimizer.gate.recovery.IdleGateRecoveryRegistry;
 import com.PinkCats.bandwidthoptimizer.report.ChannelTransportCompressionCaptureManager;
 import com.PinkCats.bandwidthoptimizer.report.ChannelTransportPacketRankCaptureManager;
 import com.PinkCats.bandwidthoptimizer.server.stat.ServerBandwidthStatsHudSync;
@@ -68,6 +69,7 @@ public class Bandwidthoptimizer implements ModInitializer {
                 BandwidthOptimizerCommand.register(dispatcher));
         ServerLifecycleEvents.SERVER_STOPPING.register(ServerBandwidthStatsLifecycleHooks::onServerStopping);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            IdleGateRecoveryRegistry.onServerTick();
             ServerBandwidthStatsHudSync.onServerTick(server);
             ChannelTransportCompressionCaptureManager.onServerTick();
             ChannelTransportPacketRankCaptureManager.onServerTick();

@@ -2,6 +2,7 @@ package com.PinkCats.bandwidthoptimizer;
 
 import com.PinkCats.bandwidthoptimizer.chunk.lifecycle.ChunkLifecycleCoordinator;
 import com.PinkCats.bandwidthoptimizer.experimental.watch.ExperientChunkWatchEventTracker;
+import com.PinkCats.bandwidthoptimizer.gate.recovery.IdleGateRecoveryRegistry;
 import com.PinkCats.bandwidthoptimizer.server.stat.ServerBandwidthStatsRegistry;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
@@ -22,10 +23,14 @@ public final class FabricBandwidthOptimizerLifecycle {
         }
 
         registered = true;
-        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) ->
-                ChunkLifecycleCoordinator.onPlayerRespawn(newPlayer));
-        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, origin, destination) ->
-                ChunkLifecycleCoordinator.onPlayerDimensionChange(player));
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            IdleGateRecoveryRegistry.discard(oldPlayer);
+            ChunkLifecycleCoordinator.onPlayerRespawn(newPlayer);
+        });
+        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, origin, destination) -> {
+            IdleGateRecoveryRegistry.discard(player);
+            ChunkLifecycleCoordinator.onPlayerDimensionChange(player);
+        });
         ServerChunkEvents.CHUNK_UNLOAD.register((level, chunk) ->
                 onChunkUnload(level, chunk));
     }
@@ -71,7 +76,8 @@ public final class FabricBandwidthOptimizerLifecycle {
             return;
         }
 
-        com.PinkCats.bandwidthoptimizer.experimental.watch.ExperientChunkWatchEventTracker.recordUnwatch(serverPlayer, chunkPos);
+        ExperientChunkWatchEventTracker.recordUnwatch(serverPlayer, chunkPos);
+        IdleGateRecoveryRegistry.discardChunk(serverPlayer, chunkPos);
         ChunkLifecycleCoordinator.onPlayerStopWatchingChunk(serverPlayer, chunkPos,
                 (net.minecraft.server.level.ServerLevel) serverPlayer.level());
     }
