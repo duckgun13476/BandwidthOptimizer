@@ -5,7 +5,6 @@ import net.minecraft.client.Minecraft;
 final class ProbeClient {
     private static int ticks;
     private static boolean everLoaded;
-    private static int loadedTicks;
     private static int resultTick=-1;
     private static com.PinkCats.bandwidthoptimizer.networkprobe.NetworkProbeRequest request;
     static void install() {

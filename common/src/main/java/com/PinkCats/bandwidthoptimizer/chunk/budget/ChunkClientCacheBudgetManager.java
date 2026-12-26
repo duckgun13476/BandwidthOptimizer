@@ -2,7 +2,6 @@ package com.PinkCats.bandwidthoptimizer.chunk.budget;
 
 import com.PinkCats.bandwidthoptimizer.debug.DiagnosticLog;
 
-import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import com.PinkCats.bandwidthoptimizer.chunk.classify.packet.ChunkPacketCoordinate;
 import com.PinkCats.bandwidthoptimizer.chunk.debug.ChunkLoadDelayProbe;
 import com.PinkCats.bandwidthoptimizer.chunk.integration.ChunkRuntimeReferenceStore;

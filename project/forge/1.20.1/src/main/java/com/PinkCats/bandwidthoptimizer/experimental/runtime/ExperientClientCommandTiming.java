@@ -21,10 +21,6 @@ public final class ExperientClientCommandTiming {
         return SEQUENCE.get();
     }
 
-    public static long lastSentMillis() {
-        return LAST_SENT_MILLIS.get();
-    }
-
     public static String lastCommand() {
         return LAST_COMMAND.get();
     }

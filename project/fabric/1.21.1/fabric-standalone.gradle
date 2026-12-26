@@ -109,6 +109,9 @@ sourceSets {
     main {
         java.srcDir '../../../project/modern-common/src/main/java'
         java.srcDir '../../../common/src/main/java'
+        java.srcDir '../../../project/fabric/modern-common/src/main/java'
+        java.srcDir '../../../project/fabric/pre26-common/src/main/java'
+        java.srcDir '../../../project/1.21.1-common/src/main/java'
         java.srcDir '../common/src/main/java'
         java.srcDir 'src/main/java'
         resources.srcDir '../../../common/src/main/resources'
@@ -117,6 +120,9 @@ sourceSets {
     }
     test {
         java.srcDir '../../../common/src/test/java'
+        java.srcDir '../../../project/fabric/modern-common/src/test/java'
+        java.srcDir '../../../project/forge-fabric/src/test/java'
+        java.srcDir '../../../project/pre26-common/src/test/java'
         java.srcDir 'src/test/java'
         resources.srcDir 'src/test/resources'
     }
@@ -127,6 +133,9 @@ tasks.named('compileJava', JavaCompile).configure {
             project.fileTree('../common/src/main/java'),
             project.fileTree('src/main/java'),
             project.fileTree('../../../project/modern-common/src/main/java'),
+            project.fileTree('../../../project/1.21.1-common/src/main/java'),
+            project.fileTree('../../../project/fabric/pre26-common/src/main/java'),
+            project.fileTree('../../../project/fabric/modern-common/src/main/java'),
             project.fileTree('../../../common/src/main/java') {
                 exclude fabricExcludedCommonJava
             }

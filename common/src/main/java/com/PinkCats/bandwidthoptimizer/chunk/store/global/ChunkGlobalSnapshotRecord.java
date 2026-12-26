@@ -3,7 +3,6 @@ package com.PinkCats.bandwidthoptimizer.chunk.store.global;
 import com.PinkCats.bandwidthoptimizer.chunk.classify.packet.ChunkPacketDescriptor;
 import com.PinkCats.bandwidthoptimizer.chunk.snapshot.ChunkSnapshotFingerprint;
 import com.PinkCats.bandwidthoptimizer.chunk.store.blob.ChunkBlobHandle;
-import com.PinkCats.bandwidthoptimizer.chunk.store.blob.ChunkBlobRef;
 
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -137,10 +136,6 @@ final class ChunkGlobalSnapshotRecord {
     synchronized ChunkBlobHandle copyBlobHandle() {
         this.lastAccessAtMillis = System.currentTimeMillis();
         return new ChunkBlobHandle(this.snapshotHash, this.snapshotShortHash, this.encodedBytes, this.blobBytes);
-    }
-
-    synchronized ChunkBlobRef copyBlobRef() {
-        return new ChunkBlobRef(this.snapshotHash, this.snapshotShortHash, this.encodedBytes, this.referenceCount);
     }
 
     synchronized Set<String> observedHotspotNames() {

@@ -78,7 +78,6 @@ def forge1192ExcludedForge1201Java = [
         'com/PinkCats/bandwidthoptimizer/client/hud/BandwidthOptimizerHudOverlay.java',
         'com/PinkCats/bandwidthoptimizer/integration/create/CreateMainPayloadCompat.java',
         'com/PinkCats/bandwidthoptimizer/integration/minecraft/PacketContentSourceCompat.java',
-        'com/PinkCats/bandwidthoptimizer/integration/minecraft/RecipeSyncSemanticCompat.java',
         'com/PinkCats/bandwidthoptimizer/integration/minecraft/ServerPlayerLevelCompat.java'
 ]
 
@@ -101,6 +100,8 @@ sourceSets {
     }
     test {
         java.srcDir rootProject.file('common/src/test/java')
+        java.srcDir rootProject.file('project/forge-fabric/src/test/java')
+        java.srcDir rootProject.file('project/pre26-common/src/test/java')
         java.srcDir rootProject.file('project/forge/1.20.1/src/test/java')
         resources.srcDir rootProject.file('project/forge/1.20.1/src/test/resources')
     }

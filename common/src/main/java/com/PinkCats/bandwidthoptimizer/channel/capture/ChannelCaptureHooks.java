@@ -1,6 +1,5 @@
 package com.PinkCats.bandwidthoptimizer.channel.capture;
 
-import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelFrameJsonlLogger;
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.ConnectionProtocolNameCompat;
 import com.PinkCats.bandwidthoptimizer.report.ChannelTransportCompressionCaptureManager;
 import io.netty.buffer.ByteBuf;
@@ -10,19 +9,11 @@ import io.netty.util.AttributeKey;
 import net.minecraft.network.protocol.Packet;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
-
 
 public final class ChannelCaptureHooks {
 
-
-    private static final AtomicReference<ChannelCapturedFrame> LAST_OUTBOUND_FRAME = new AtomicReference<>();
-
-    private static final AtomicReference<ChannelCapturedFrame> LAST_INBOUND_FRAME = new AtomicReference<>();
-
     private static final AttributeKey<ChannelCapturedFrame> LAST_INBOUND_DECODE_CANDIDATE_KEY =
             AttributeKey.valueOf("bandwidthoptimizer:last_inbound_decode_candidate");
-
 
     private ChannelCaptureHooks() {}
 
@@ -47,7 +38,6 @@ public final class ChannelCaptureHooks {
                 encodedBytes,
                 System.currentTimeMillis()
         );
-        LAST_OUTBOUND_FRAME.set(frame);
         ChannelTransportCompressionCaptureManager.recordCapturedFrame(frame);
         ChannelFrameJsonlLogger.appendOutboundFrame(frame);
     }
@@ -83,7 +73,6 @@ public final class ChannelCaptureHooks {
         );
         ChannelFrameJsonlLogger.appendOutboundPacketStreamFrame(frame);
     }
-
 
     public static ChannelCapturedFrame beginInboundPreDecode(ChannelHandlerContext context, ByteBuf encodedBuffer) {
         if (context == null || encodedBuffer == null || !encodedBuffer.isReadable()) {
@@ -125,7 +114,6 @@ public final class ChannelCaptureHooks {
             }
         }
 
-        LAST_INBOUND_FRAME.set(completedFrame);
         ChannelTransportCompressionCaptureManager.recordCapturedFrame(completedFrame);
         ChannelFrameJsonlLogger.appendInboundFrame(completedFrame);
         ChannelFrameJsonlLogger.appendInboundPacketStreamFrame(completedFrame);
@@ -139,19 +127,6 @@ public final class ChannelCaptureHooks {
         if (channel != null) {
             channel.attr(LAST_INBOUND_DECODE_CANDIDATE_KEY).set(null);
         }
-    }
-
-    public static ChannelCapturedFrame lastOutboundFrame() {
-        return LAST_OUTBOUND_FRAME.get();
-    }
-
-    public static ChannelCapturedFrame lastInboundFrame() {
-        return LAST_INBOUND_FRAME.get();
-    }
-
-    public static void clearCapturedFrames() {
-        LAST_OUTBOUND_FRAME.set(null);
-        LAST_INBOUND_FRAME.set(null);
     }
 
     private static byte[] copyBytes(ByteBuf buffer, int startIndexInclusive, int endIndexExclusive) {
@@ -175,7 +150,6 @@ public final class ChannelCaptureHooks {
     private static String readProtocolName(ChannelHandlerContext context) {
         return ConnectionProtocolNameCompat.readProtocolName(context == null ? null : context.channel());
     }
-
 
     private static String readChannelId(ChannelHandlerContext context) {
         return context == null ? "<null-channel>" : com.PinkCats.bandwidthoptimizer.channel.ChannelIdentity.longText(context.channel());

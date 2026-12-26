@@ -2,7 +2,6 @@ package com.PinkCats.bandwidthoptimizer.chunk.integration.transport;
 
 import com.PinkCats.bandwidthoptimizer.debug.DiagnosticLog;
 
-import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportHooks;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportPacketCodec;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportRuntimeGuard;
@@ -10,7 +9,6 @@ import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportSession;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportStateManager;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportStreamingEpochGate;
 import com.PinkCats.bandwidthoptimizer.channel.access.PacketEncoderFlowAccess;
-import com.PinkCats.bandwidthoptimizer.channel.algorithm.KineticChannel;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelTransportTelemetry;
 import com.PinkCats.bandwidthoptimizer.chunk.classify.ChunkHotspotKind;
 import com.PinkCats.bandwidthoptimizer.chunk.classify.ChunkLaneKind;
@@ -759,7 +757,7 @@ public final class ChunkTransportControlFrameSender {
             if (independentFrame) {
                 wrappedFrame = ChannelTransportPacketCodec.wrapIndependentBatchPackets(transportSession, envelopes);
             } else if (envelopes.size() == 1) {
-                wrappedFrame = KineticChannel.processOutboundPacket(transportSession, envelopes.get(0));
+                wrappedFrame = ChannelTransportPacketCodec.wrapPacket(transportSession, envelopes.get(0));
             } else {
                 wrappedFrame = ChannelTransportPacketCodec.wrapBatchPackets(transportSession, envelopes);
             }

@@ -42,7 +42,6 @@ import java.util.concurrent.ConcurrentHashMap;
 @Mod.EventBusSubscriber(modid = Bandwidthoptimizer.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ExperientChunkHotspotPathController {
 
-    private static final int INITIAL_DELAY_TICKS = 80;
     private static final int LIGHT_PULSE_DELAY_TICKS = 20;
     private static final int SECTION_SETTLE_DELAY_TICKS = 200;
     private static final int SECTION_PULSE_DELAY_TICKS = 20;

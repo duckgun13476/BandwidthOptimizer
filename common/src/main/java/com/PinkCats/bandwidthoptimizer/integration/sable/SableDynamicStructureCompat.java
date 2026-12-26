@@ -2,7 +2,6 @@ package com.PinkCats.bandwidthoptimizer.integration.sable;
 
 import com.PinkCats.bandwidthoptimizer.debug.DiagnosticLog;
 
-import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.ServerPlayerLevelCompat;
 import com.PinkCats.bandwidthoptimizer.debug.DiagnosticToolRegistry;
 import net.minecraft.core.BlockPos;

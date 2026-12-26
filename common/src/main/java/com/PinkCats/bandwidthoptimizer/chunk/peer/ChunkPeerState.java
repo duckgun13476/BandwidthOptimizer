@@ -60,11 +60,6 @@ final class ChunkPeerState {
         return new ChunkPeerObservationSnapshot(snapshot(), chunkSnapshot, snapshotFingerprint, storeObservation);
     }
 
-    synchronized long bumpEpoch() {
-        this.epoch++;
-        return this.epoch;
-    }
-
     synchronized ChunkPeerStateSnapshot setEpoch(long epoch) {
         this.epoch = Math.max(epoch, 0L);
         return snapshot();

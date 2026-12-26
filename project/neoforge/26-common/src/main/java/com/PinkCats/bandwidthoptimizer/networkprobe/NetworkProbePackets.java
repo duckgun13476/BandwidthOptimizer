@@ -1,7 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.networkprobe;
 
 import net.minecraft.resources.Identifier;
-import net.minecraft.network.protocol.Packet;
 import io.netty.channel.*;
 import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import net.minecraft.server.level.ServerPlayer;

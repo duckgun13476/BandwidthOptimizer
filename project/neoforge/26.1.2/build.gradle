@@ -216,6 +216,8 @@ sourceSets {
     }
     test {
         java.srcDir rootProject.file('common/src/test/java')
+        java.srcDir rootProject.file('project/neoforge/common/src/test/java')
+        java.srcDir rootProject.file('project/26-common/src/test/java')
         java.srcDir rootProject.file('project/neoforge/26-common/src/test/java')
         java.srcDir project.file('src/test/java')
         resources.srcDir project.file('src/test/resources')

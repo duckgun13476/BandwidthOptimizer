@@ -200,6 +200,7 @@ sourceSets {
         java.srcDir rootProject.file('project/modern-common/src/main/java')
         java.srcDir rootProject.file('project/fml-common/src/main/java')
         java.srcDir rootProject.file('common/src/main/java')
+        java.srcDir rootProject.file('project/1.21.1-common/src/main/java')
         java.srcDir rootProject.file('project/neoforge/common/src/main/java')
         java.srcDir project.file('src/main/java')
         resources.srcDir rootProject.file('common/src/main/resources')
@@ -208,6 +209,8 @@ sourceSets {
     }
     test {
         java.srcDir rootProject.file('common/src/test/java')
+        java.srcDir rootProject.file('project/neoforge/common/src/test/java')
+        java.srcDir rootProject.file('project/pre26-common/src/test/java')
         java.srcDir project.file('src/test/java')
         resources.srcDir project.file('src/test/resources')
     }
@@ -282,6 +285,7 @@ tasks.named('compileJava', JavaCompile).configure {
             project.fileTree('src/main/java'),
             rootProject.fileTree('project/modern-common/src/main/java'),
             rootProject.fileTree('project/fml-common/src/main/java'),
+            rootProject.fileTree('project/1.21.1-common/src/main/java'),
             rootProject.fileTree('common/src/main/java') {
                 exclude neoforgeExcludedCommonJava
             }

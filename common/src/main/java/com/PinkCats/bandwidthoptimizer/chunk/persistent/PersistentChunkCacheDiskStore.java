@@ -317,10 +317,6 @@ final class PersistentChunkCacheDiskStore {
         return writeBlob(hash, evaluation.encodedBytes(), evaluation.compressedDeltaBytes(), admission) ? hash : "";
     }
 
-    void writeEvaluatedFullBlob(String hash, byte[] packetBytes, DeltaEvaluation evaluation) throws IOException {
-        writeBlob(hash, packetBytes, evaluation == null ? null : evaluation.compressedFullBytes(), null);
-    }
-
     boolean writeEvaluatedFullBlobIfAdmitted(
             String hash,
             byte[] packetBytes,

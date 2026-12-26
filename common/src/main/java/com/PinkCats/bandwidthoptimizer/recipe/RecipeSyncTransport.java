@@ -294,13 +294,6 @@ public final class RecipeSyncTransport {
         }
     }
 
-    public static boolean isRecipeOperation(ChunkHotspotFrameOp operation) {
-        return operation == ChunkHotspotFrameOp.RECIPE_FULL
-                || operation == ChunkHotspotFrameOp.RECIPE_DELTA
-                || operation == ChunkHotspotFrameOp.CLIENT_RECIPE_BASE
-                || operation == ChunkHotspotFrameOp.RECIPE_BASE_READY;
-    }
-
     private static String encodeBaseHashes(List<RecipeSyncPersistentStore.StoredBase> bases) {
         if (bases == null || bases.isEmpty()) {
             return "";

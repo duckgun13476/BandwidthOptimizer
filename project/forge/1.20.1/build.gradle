@@ -144,6 +144,8 @@ sourceSets {
     }
     test {
         java.srcDir rootProject.file('common/src/test/java')
+        java.srcDir rootProject.file('project/forge-fabric/src/test/java')
+        java.srcDir rootProject.file('project/pre26-common/src/test/java')
         java.srcDir project.file('src/test/java')
         resources.srcDir project.file('src/test/resources')
     }

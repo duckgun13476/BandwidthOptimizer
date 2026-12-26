@@ -2,7 +2,6 @@ package com.PinkCats.bandwidthoptimizer.chunk.classify;
 
 import com.PinkCats.bandwidthoptimizer.debug.DiagnosticLog;
 
-import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportStateManager;
 import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCapturedFrame;
 import com.PinkCats.bandwidthoptimizer.chunk.budget.ChunkClientCacheBudgetManager;

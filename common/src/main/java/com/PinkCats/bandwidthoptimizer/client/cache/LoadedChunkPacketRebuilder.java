@@ -1,7 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.client.cache;
 
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.PlayPacketCompat;
-import com.PinkCats.bandwidthoptimizer.chunk.packet.ClientboundPlayPacketCodec;
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.NbtCompoundCompat;
 import com.PinkCats.bandwidthoptimizer.mixin.minecraft.ChunkSnapshotDataAccessor;
 import io.netty.buffer.Unpooled;

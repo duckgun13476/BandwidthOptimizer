@@ -8,20 +8,14 @@ import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportRuntimeGuard;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportSession;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportStateManager;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportStreamingEpochGate;
-import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCaptureHooks;
-import com.PinkCats.bandwidthoptimizer.channel.capture.ChannelCapturedFrame;
-import com.PinkCats.bandwidthoptimizer.chunk.classify.ChunkInboundObservationService;
-import com.PinkCats.bandwidthoptimizer.connection.ConnectionDisconnectClassifier;
 import com.PinkCats.bandwidthoptimizer.debug.PacketClassTraceDiagnostic;
 import com.PinkCats.bandwidthoptimizer.integration.minecraft.ConnectionProtocolNameCompat;
 import com.PinkCats.bandwidthoptimizer.report.ChunkBoundaryBandwidthRecorder;
 import com.PinkCats.bandwidthoptimizer.report.ChannelTransportPacketRankCaptureManager;
-import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.AttributeKey;
-import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 
 import java.io.IOException;
@@ -47,9 +41,6 @@ public final class ChannelTransportBatchManager {
     private static final AttributeKey<OutboundBatchState> OUTBOUND_BATCH_STATE_KEY =
             AttributeKey.valueOf("bandwidthoptimizer:channel_transport_outbound_batch_state");
 
-    private static final AttributeKey<InboundBatchState> INBOUND_BATCH_STATE_KEY =
-            AttributeKey.valueOf("bandwidthoptimizer:channel_transport_inbound_batch_state");
-
     private static final AttributeKey<BatchApplicabilityState> BATCH_APPLICABILITY_STATE_KEY =
             AttributeKey.valueOf("bandwidthoptimizer:channel_transport_batch_applicability_state");
 
@@ -57,8 +48,6 @@ public final class ChannelTransportBatchManager {
             AttributeKey.valueOf("bandwidthoptimizer:channel_transport_batch_close_cleanup_attached");
 
     private ChannelTransportBatchManager() {}
-
-
 
     public static boolean enqueueOutboundPacket(
             ChannelHandlerContext context,
@@ -106,29 +95,6 @@ public final class ChannelTransportBatchManager {
         }
         return getOrCreateBatchApplicabilityState(context.channel()).touchAndIsBatchReady();
     }
-
-    public static boolean shouldReplayInboundAsBatch(ChannelTransportPacketCodec.UnwrappedTransportFrame unwrappedFrame) {
-        return unwrappedFrame != null && unwrappedFrame.frameKind() == ChannelTransportPacketCodec.FrameKind.BATCH;
-    }
-
-    // Batch replay can add delay that chunk envelope replacement does not.
-    public static void replayInboundBatch(ChannelHandlerContext context, List<InboundReplayEntry> replayEntries) {
-        if (context == null || replayEntries == null || replayEntries.isEmpty()) {
-            return;
-        }
-
-        InboundBatchState batchState = getOrCreateInboundBatchState(context.channel());
-        List<ScheduledReplayEntry> scheduledReplayEntries = batchState.schedule(replayEntries);
-        for (ScheduledReplayEntry scheduledReplayEntry : scheduledReplayEntries) {
-            long delayNanos = Math.max(scheduledReplayEntry.replayAtNanos() - System.nanoTime(), 0L);
-            context.executor().schedule(
-                    () -> replayInboundPacket(context, scheduledReplayEntry.entry()),
-                    delayNanos,
-                    TimeUnit.NANOSECONDS
-            );
-        }
-    }
-
 
     private static void flushOutboundBatch(Channel channel) {
         flushOutboundBatch(channel, OutboundBatchFlushMode.NORMAL_WINDOW);
@@ -482,7 +448,6 @@ public final class ChannelTransportBatchManager {
         return pendingPacket.packetCapture().sourceKey();
     }
 
-
     private static int packetIdOf(PendingOutboundPacket pendingPacket) {
         if (pendingPacket == null) {
             return -1;
@@ -517,7 +482,6 @@ public final class ChannelTransportBatchManager {
             );
         }
     }
-
 
     private static int tryReadLeadingVarInt(byte[] encodedBytes) {
         if (encodedBytes == null || encodedBytes.length == 0) {
@@ -585,27 +549,6 @@ public final class ChannelTransportBatchManager {
         }
     }
 
-    private static void replayInboundPacket(ChannelHandlerContext context, InboundReplayEntry replayEntry) {
-        try {
-            ChannelHandlerContext decoderContext = readDecoderContext(context);
-            if (decoderContext == null) {
-                return;
-            }
-            captureInboundReplay(context, replayEntry.packetBytes(), replayEntry.packet());
-            decoderContext.fireChannelRead(replayEntry.packet());
-        } catch (Throwable throwable) {
-            ChannelTransportRuntimeGuard.reportRuntimeFailure("inbound-batch-replay", throwable);
-            if (context != null) {
-                ConnectionDisconnectClassifier.markBoInitiatedClose(
-                        context.channel(),
-                        "inbound-batch-replay",
-                        throwable
-                );
-                context.close();
-            }
-        }
-    }
-
     private static boolean shouldIgnoreBatchFlushFailure(Channel channel, Throwable throwable) {
         return isChannelClosing(channel) || isExpectedShutdownFailure(throwable);
     }
@@ -639,41 +582,9 @@ public final class ChannelTransportBatchManager {
                 || lowerCaseMessage.contains("existing connection was forcibly closed");
     }
 
-    private static void captureInboundReplay(ChannelHandlerContext context, byte[] packetBytes, Packet<?> packet) {
-        ByteBuf restoredBuffer = Unpooled.wrappedBuffer(packetBytes);
-        try {
-            int outputSizeBeforeDecode = 0;
-            List<Object> decodedPackets = new ArrayList<>(1);
-            decodedPackets.add(packet);
-            ChannelCapturedFrame pendingInboundFrame = ChannelCaptureHooks.beginInboundPreDecode(context, restoredBuffer);
-
-            ChunkInboundObservationService.observeInboundDecodedPackets(
-                    context,
-                    pendingInboundFrame,
-                    decodedPackets,
-                    outputSizeBeforeDecode
-            );
-            ChannelCaptureHooks.finishInboundDecode(
-                    context,
-                    pendingInboundFrame,
-                    decodedPackets,
-                    outputSizeBeforeDecode
-            );
-        } finally {
-            restoredBuffer.release();
-        }
-    }
-
     private static String readProtocolName(ChannelHandlerContext context) {
         // Keep protocol lookup behind the version compatibility layer.
         return ConnectionProtocolNameCompat.readProtocolName(context == null ? null : context.channel());
-    }
-
-    private static ChannelHandlerContext readDecoderContext(ChannelHandlerContext context) {
-        if (context == null || context.channel() == null || !context.channel().isActive()) {
-            return null;
-        }
-        return context.channel().pipeline().context("decoder");
     }
 
     private static OutboundBatchState getOrCreateOutboundBatchState(Channel channel) {
@@ -688,18 +599,6 @@ public final class ChannelTransportBatchManager {
         return racedState != null ? racedState : newState;
     }
 
-    private static InboundBatchState getOrCreateInboundBatchState(Channel channel) {
-        ensureBatchCloseCleanup(channel);
-        InboundBatchState existingState = channel.attr(INBOUND_BATCH_STATE_KEY).get();
-        if (existingState != null) {
-            return existingState;
-        }
-
-        InboundBatchState newState = new InboundBatchState();
-        InboundBatchState racedState = channel.attr(INBOUND_BATCH_STATE_KEY).setIfAbsent(newState);
-        return racedState != null ? racedState : newState;
-    }
-
     private static BatchApplicabilityState getOrCreateBatchApplicabilityState(Channel channel) {
         ensureBatchCloseCleanup(channel);
         BatchApplicabilityState existingState = channel.attr(BATCH_APPLICABILITY_STATE_KEY).get();
@@ -711,7 +610,6 @@ public final class ChannelTransportBatchManager {
         BatchApplicabilityState racedState = channel.attr(BATCH_APPLICABILITY_STATE_KEY).setIfAbsent(newState);
         return racedState != null ? racedState : newState;
     }
-
 
     private static void ensureBatchCloseCleanup(Channel channel) {
         if (channel == null) {
@@ -745,7 +643,6 @@ public final class ChannelTransportBatchManager {
         }
 
         channel.attr(OUTBOUND_BATCH_STATE_KEY).set(null);
-        channel.attr(INBOUND_BATCH_STATE_KEY).set(null);
         channel.attr(BATCH_APPLICABILITY_STATE_KEY).set(null);
         if (clearCloseCleanupMarker) {
             channel.attr(BATCH_CLOSE_CLEANUP_ATTACHED_KEY).set(null);
@@ -759,14 +656,6 @@ public final class ChannelTransportBatchManager {
     private static byte[] copyBytesOrEmpty(byte[] sourceBytes) {
         return sourceBytes == null ? new byte[0] : Arrays.copyOf(sourceBytes, sourceBytes.length);
     }
-
-    public record InboundReplayEntry(byte[] packetBytes, Packet<?> packet) {
-        public InboundReplayEntry {
-            packetBytes = copyBytesOrEmpty(packetBytes);
-        }
-    }
-
-    private record ScheduledReplayEntry(InboundReplayEntry entry, long replayAtNanos) { }
 
     private record PendingOutboundPacket(
             byte[] packetBytes,
@@ -911,23 +800,6 @@ public final class ChannelTransportBatchManager {
                 this.pendingPackets.clear();
                 return new OutboundBatchDrain(this.lastContext, drainedPendingPackets);
             }
-        }
-    }
-
-    private static final class InboundBatchState {
-        private long nextReplayAtNanos;
-
-        private synchronized List<ScheduledReplayEntry> schedule(List<InboundReplayEntry> replayEntries) {
-            long windowNanos = TimeUnit.MILLISECONDS.toNanos(ChannelTransportBatchRuntimeConfig.windowMillis());
-            long replayAtNanos = Math.max(this.nextReplayAtNanos, System.nanoTime());
-            long stepNanos = replayEntries.size() <= 1 ? 0L : Math.max(windowNanos / replayEntries.size(), 1L);
-            List<ScheduledReplayEntry> scheduledReplayEntries = new ArrayList<>(replayEntries.size());
-            for (InboundReplayEntry replayEntry : replayEntries) {
-                scheduledReplayEntries.add(new ScheduledReplayEntry(replayEntry, replayAtNanos));
-                replayAtNanos += stepNanos;
-            }
-            this.nextReplayAtNanos = replayAtNanos;
-            return List.copyOf(scheduledReplayEntries);
         }
     }
 

@@ -85,105 +85,6 @@ public final class ChunkTransportDispatcher {
     private ChunkTransportDispatcher() {
     }
 
-    // full/ref/patch -> chunk transport envelope.
-    public static byte[] tryEncodeOutboundPacket(
-            ChannelHandlerContext context,
-            String protocolName,
-            Packet<?> packet,
-            byte[] originalPacketBytes
-    ) {
-        if (!ChunkTransportRuntimeConfig.isEnabled())
-            return null;
-
-        if (shouldBypassHeavyChunkProtocol(packet))
-            return null;
-
-        ChunkPacketDescriptor descriptor = ChunkPacketClassifier.classifyOutboundPlayPacket(protocolName, packet);
-        if (!shouldUseRuntimeChunkTransport(descriptor))
-            return null;
-
-        ChunkTransportBoundaryController.ChunkTransportPermit transportPermit =
-                ChunkTransportBoundaryController.permitChunkTransport(context, descriptor);
-        if (!transportPermit.allowed()) {
-            return null;
-        }
-
-        ChunkPeerStateSnapshot peerSnapshot = ChunkPeerStateManager.snapshotOutboundChannel(context);
-        if (!hasActiveRuntimeScope(peerSnapshot)) {
-            peerSnapshot = ChunkPeerStateManager.ensureOutboundChannelScope(context, "runtime_chunk_transport_missing_scope");
-        }
-        if (!hasActiveRuntimeScope(peerSnapshot)) {
-            return null;
-        }
-
-        ChunkSnapshotFingerprint fingerprint = ChunkSnapshotFingerprintService.fingerprintOutboundPacket(originalPacketBytes);
-        long scopeId = peerSnapshot.epoch();
-        ChunkPeerChunkStateSnapshot knownChunkSnapshot =
-                resolvePlanningChunkSnapshot(context, scopeId, descriptor, fingerprint);
-        ChunkPatchBuilder.ChunkPatchBuildResult patchBuildResult = resolveOutboundPatchCandidate(
-                context,
-                scopeId,
-                descriptor,
-                packet,
-                originalPacketBytes,
-                fingerprint,
-                knownChunkSnapshot
-        );
-        RuntimeChunkTransportDecision runtimeDecision =
-                decideRuntimeTransport(
-                        descriptor,
-                        fingerprint,
-                        peerSnapshot,
-                        knownChunkSnapshot,
-                        patchBuildResult,
-                        originalPacketBytes
-                );
-        if (runtimeDecision == null) {
-            return null;
-        }
-
-        runtimeDecision = selectCoreOverlay(context, runtimeDecision, knownChunkSnapshot, scopeId, originalPacketBytes);
-        runtimeDecision = reserveRecoveryBeforePublish(context, runtimeDecision, originalPacketBytes);
-        byte[] envelopePayloadBytes = runtimeDecision.copyTransportPayloadBytes();
-        byte[] encodedEnvelopeBytes = ChunkTransportEnvelopeCodec.encodeEnvelope(context == null ? null : context.channel(),
-                new ChunkTransportEnvelope(runtimeDecision.frame(), envelopePayloadBytes)
-        );
-        ChunkHotspotStats.recordOutboundFrame(
-                runtimeDecision.frame(),
-                originalPacketBytes == null ? 0 : originalPacketBytes.length,
-                encodedEnvelopeBytes.length
-        );
-        ChunkServerOfflineReuseStats.recordSent(
-                readChannelId(context),
-                runtimeDecision.frame(),
-                originalPacketBytes == null ? 0 : originalPacketBytes.length,
-                encodedEnvelopeBytes.length
-        );
-        ChunkHotspotVerifyHooks.flushCurrentReport();
-        ChunkLoadDelayProbe.logServerEncode(
-                context,
-                runtimeDecision.frame(),
-                originalPacketBytes == null ? 0 : originalPacketBytes.length,
-                encodedEnvelopeBytes.length,
-                runtimeDecision.decision()
-        );
-        long frameCount = incrementOutboundFrameCount(runtimeDecision.operation());
-        if (shouldLogDiagnose() && shouldLogSample(frameCount)) {
-            DiagnosticLog.info(DiagnosticToolRegistry.Tool.CHUNK_TRANSPORT_FRAMES, "event=wrap, channel={}, op={}, count={}, epoch={}, observedPackets={}, chunk={}, payloadBytes={}, envelopeBytes={}, payloadHash={}",
-                    readChannelId(context),
-                    runtimeDecision.operation().logName(),
-                    frameCount,
-                    runtimeDecision.frame().epoch(),
-                    runtimeDecision.frame().observedPacketCount(),
-                    descriptor.coordinate().logText(),
-                    envelopePayloadBytes.length,
-                    encodedEnvelopeBytes.length,
-                    fingerprint.shortHash()
-            );
-        }
-        return encodedEnvelopeBytes;
-    }
-
     public static OutboundChunkEncodeResult tryEncodeOutboundPacketWithTrace(
             ChannelHandlerContext context,
             String protocolName,
@@ -204,7 +105,7 @@ public final class ChunkTransportDispatcher {
         if (!ChunkTransportRuntimeConfig.isEnabled())
             return OutboundChunkEncodeResult.bypass(false, "runtime_chunk_transport_disabled");
 
-        if (shouldBypassHeavyChunkProtocol(packet))
+        if (ChunkHeavyProtocolBypassPacketList.shouldBypassHeavyChunkProtocol(packet))
             return OutboundChunkEncodeResult.bypass(false, "heavy_chunk_protocol_bypass");
 
         long hotpathStartNanos = HotpathCostProbe.start();
@@ -1279,38 +1180,6 @@ public final class ChunkTransportDispatcher {
                 : primaryPatchBuildResult;
     }
 
-    private static RuntimeChunkTransportDecision decideRuntimeTransport(
-            ChunkPacketDescriptor descriptor,
-            ChunkSnapshotFingerprint fingerprint,
-            ChunkPeerStateSnapshot peerSnapshot,
-            ChunkPeerChunkStateSnapshot knownChunkSnapshot,
-            ChunkPatchBuilder.ChunkPatchBuildResult patchBuildResult,
-            byte[] originalPacketBytes
-    ) {
-        if (!shouldUseRuntimeChunkTransport(descriptor) || fingerprint == null) {
-            return null;
-        }
-
-        ChunkPlanDecision decision = ChunkTransportPlanner.planOutboundTransport(
-                descriptor,
-                fingerprint,
-                knownChunkSnapshot,
-                null,
-                patchBuildResult
-        );
-        if (decision == null || decision.decisionKind() == ChunkPlanDecisionKind.BYPASS) {
-            return null;
-        }
-        decision = normalizeCrossScopeDecisionForCurrentScope(peerSnapshot, knownChunkSnapshot, decision);
-
-        return new RuntimeChunkTransportDecision(
-                mapOperation(decision.decisionKind()),
-                buildRuntimeFrame(descriptor, peerSnapshot, decision),
-                resolveTransportPayloadBytes(decision, patchBuildResult, originalPacketBytes),
-                decision
-        );
-    }
-
     private static RuntimeChunkPlanningResult planRuntimeTransportWithTrace(
             ChunkPacketDescriptor descriptor,
             ChunkSnapshotFingerprint fingerprint,
@@ -1383,10 +1252,6 @@ public final class ChunkTransportDispatcher {
                 decision.patchTransportBytes(),
                 decision.selectedTransportBytes()
         );
-    }
-
-    private static boolean shouldBypassHeavyChunkProtocol(Packet<?> packet) {
-        return ChunkHeavyProtocolBypassPacketList.shouldBypassHeavyChunkProtocol(packet);
     }
 
     private static ChunkHotspotFrame buildRuntimeFrame(

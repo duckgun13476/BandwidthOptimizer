@@ -5,7 +5,6 @@ import com.PinkCats.bandwidthoptimizer.chunk.refresh.UpdatedChunkCacheStats;
 import java.nio.file.Files;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.client.event.ClientTickEvent;

@@ -2712,27 +2712,6 @@ public final class ChunkPersistentClientCache {
         }
     }
 
-    private static byte[] readVerifiedBlobBytesLocked(ZipCacheSnapshot cacheSnapshot, String hash) throws IOException {
-        if (cacheSnapshot == null || !isSafeHash(hash)) {
-            return null;
-        }
-        String blobEntryName = ChunkCacheZip.blobEntryName(hash);
-        byte[] packetBytes = cacheSnapshot.blobs().get(blobEntryName);
-        if ((packetBytes == null || packetBytes.length == 0) && cacheSnapshot.verifiedBlobEntries().contains(blobEntryName)) {
-            packetBytes = ChunkCacheZip.readBlobEntryBytes(cacheSnapshot.sourcePath(), blobEntryName);
-        }
-        if (packetBytes == null || packetBytes.length == 0) {
-            return null;
-        }
-        if (!matchesHash(packetBytes, hash)) {
-            cacheSnapshot.verifiedBlobEntries().remove(blobEntryName);
-            cacheSnapshot.blobs().remove(blobEntryName);
-            return null;
-        }
-        cacheSnapshot.verifiedBlobEntries().add(blobEntryName);
-        return packetBytes;
-    }
-
     private static void moveReplacing(Path tempPath, Path targetPath) throws IOException {
         try {
             Files.move(tempPath, targetPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -3489,27 +3468,6 @@ public final class ChunkPersistentClientCache {
     ) {
         public ManifestEntry(ChunkPacketCoordinate coordinate,String payloadHash,String protocolName,String packetClassName,long fullSnapshotVersion,int encodedBytes,long lastUsedAtMillis) {
             this(coordinate,payloadHash,protocolName,packetClassName,fullSnapshotVersion,encodedBytes,lastUsedAtMillis, "");
-        }
-
-        private ChunkHotspotFrame toFrame(String reason) {
-            return new ChunkHotspotFrame(
-                    com.PinkCats.bandwidthoptimizer.chunk.protocol.hotspot.ChunkHotspotFrameCodec.PROTOCOL_VERSION,
-                    com.PinkCats.bandwidthoptimizer.chunk.protocol.hotspot.ChunkHotspotFrameOp.CLIENT_CACHE_MANIFEST,
-                    0L,
-                    0L,
-                    safeText(this.protocolName, "PLAY"),
-                    safeText(this.packetClassName, ""),
-                    ChunkHotspotKind.FULL_CHUNK,
-                    ChunkLaneKind.FULL,
-                    this.coordinate,
-                    Math.max(this.encodedBytes, 0),
-                    Math.max(this.fullSnapshotVersion, 1L),
-                    0L,
-                    this.payloadHash == null ? "" : this.payloadHash,
-                    this.payloadHash == null ? "" : this.payloadHash,
-                    0L,
-                    reason == null || reason.isBlank() ? "persistent_client_cache_manifest" : reason
-            );
         }
     }
 }

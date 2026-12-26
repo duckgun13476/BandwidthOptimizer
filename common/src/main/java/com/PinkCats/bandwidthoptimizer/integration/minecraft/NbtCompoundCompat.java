@@ -1,7 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.integration.minecraft;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 
 import java.util.Set;
 

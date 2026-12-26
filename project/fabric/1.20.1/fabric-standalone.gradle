@@ -105,6 +105,7 @@ sourceSets {
     main {
         java.srcDir '../../../project/legacy-common/src/main/java'
         java.srcDir '../../../common/src/main/java'
+        java.srcDir '../../../project/fabric/pre26-common/src/main/java'
         java.srcDir '../common/src/main/java'
         java.srcDir 'src/main/java'
         resources.srcDir '../../../common/src/main/resources'
@@ -113,6 +114,8 @@ sourceSets {
     }
     test {
         java.srcDir '../../../common/src/test/java'
+        java.srcDir '../../../project/forge-fabric/src/test/java'
+        java.srcDir '../../../project/pre26-common/src/test/java'
         java.srcDir '../../../project/forge/1.20.1/src/test/java'
         resources.srcDir '../../../project/forge/1.20.1/src/test/resources'
     }

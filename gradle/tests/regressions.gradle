@@ -497,7 +497,7 @@ tasks.register('runOptionalDynamicCompatAbsentRegression', JavaExec) {
             delegate,
             'verification',
             'Verifies optional dynamic-structure compatibility is a no-op without optional mods.',
-            'com.PinkCats.bandwidthoptimizer.test.OptionalDynamicCompatAbsentRegressionMain'
+            'com.PinkCats.bandwidthoptimizer.gate.integration.create.OptionalDynamicCompatAbsentRegressionMain'
     )
 }
 

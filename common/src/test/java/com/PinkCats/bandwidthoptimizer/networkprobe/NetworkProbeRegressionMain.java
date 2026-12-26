@@ -7,7 +7,6 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import java.nio.ByteBuffer;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.zip.CRC32;
 
 public final class NetworkProbeRegressionMain {
     private static int checks;

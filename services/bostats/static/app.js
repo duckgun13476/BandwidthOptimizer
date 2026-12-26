@@ -90,34 +90,16 @@ const tabListLabels = {
   'en-US': { title: 'TAB header/footer reuse', description: 'Only exact repeats of the last accepted state are suppressed, with a refresh every five seconds. Changing animations pass. Counters run from initialization to this report and cover the enabled path only. Bytes are native encoding before compression, not wire savings. Accepted means transport or ordered queue admission, not client receipt.', labels: { counters_started_at_millis: 'Counters started at', saved_raw_bytes: 'Duplicate raw bytes suppressed', suppressed_packets: 'Duplicate packets suppressed', accepted_raw_bytes: 'Raw bytes accepted', accepted_packets: 'Packets accepted' } },
   'pt-BR': { title: 'Reuso de cabeçalho e rodapé TAB', description: 'Apenas repetições exatas do último estado aceito são suprimidas, com atualização a cada cinco segundos. Animações alteradas passam. Contadores desde a inicialização até este relatório, somente com o recurso ativo. Bytes antes da compressão, não economia na rede. Aceito significa entrada no transporte ou na fila ordenada, não recebimento pelo cliente.', labels: { counters_started_at_millis: 'Início dos contadores', saved_raw_bytes: 'Bytes originais duplicados suprimidos', suppressed_packets: 'Pacotes duplicados suprimidos', accepted_raw_bytes: 'Bytes originais aceitos', accepted_packets: 'Pacotes aceitos' } }
 };
-for (const [locale, labels] of Object.entries(tabListLabels)) {
-  translations[locale].sections.tab_list = labels.title;
-  translations[locale].descriptions.tab_list = labels.description;
-}
-
 const sifterLabels = {
   'zh-CN': { title: '筛分机同步合并', description: '从计数初始化到本次报告，仅统计筛分机加工调用内部的同步合并。开始、完成及外部修改独立同步。调用次数不是流量字节或网络节省。', labels: { transactions: '加工调用次数', deferred_calls: '参与合并的同步调用', flushed_calls: '成功补发的最终状态', saved_calls: '避免的同步调用' }, stage: '源端同步调用' },
   'en-US': { title: 'CreateSifter sync batching', description: 'From counter initialization to this report. Only sync calls inside processing are combined; start, completion and external changes remain independent. Call counts are not bytes or measured wire savings.', labels: { transactions: 'Processing calls', deferred_calls: 'Sync calls combined', flushed_calls: 'Successful final-state flushes', saved_calls: 'Sync calls avoided' }, stage: 'Source sync calls' },
   'pt-BR': { title: 'Agrupamento de sincronização CreateSifter', description: 'Da inicialização dos contadores até este relatório. Agrupa somente chamadas internas do processamento; início, conclusão e alterações externas permanecem independentes. Chamadas não são bytes nem economia medida na rede.', labels: { transactions: 'Chamadas de processamento', deferred_calls: 'Chamadas agrupadas', flushed_calls: 'Envios finais concluídos', saved_calls: 'Chamadas evitadas' }, stage: 'Chamadas de sincronização na origem' }
 };
-Object.entries(sifterLabels).forEach(([locale, labels]) => {
-  translations[locale].sections.create_sifter = labels.title;
-  translations[locale].descriptions.create_sifter = labels.description;
-  translations[locale].stages.source_sync = labels.stage;
-  translations[locale].units.calls = { 'zh-CN': '次调用', 'en-US': 'calls', 'pt-BR': 'chamadas' }[locale];
-  translations[locale].units.transactions = { 'zh-CN': '次加工', 'en-US': 'processing calls', 'pt-BR': 'processamentos' }[locale];
-});
-
 const currencyLabels = {
   'zh-CN': { title: '货币模组银行同步合并', description: '从计数初始化到本次报告，仅合并一次玩家物品交易内同一账户连续的全量快照，保留最终余额和完整日志。其他发包、交易事件及返回前立即同步；定向发送、库存、统计和追加通知不参与。调用次数不是流量节省。', labels: { requested_calls: '参与合并的银行同步调用', flushed_calls: '成功执行的最终账户同步', saved_calls: '避免的银行同步调用' } },
   'en-US': { title: 'Currency bank sync batching', description: 'From counter initialization to this report. Combines adjacent full snapshots of one account inside a player item trade, retaining the final balance and complete log. Flushes before other packets, events or return. Targeted, inventory, Stats and append notifications remain independent. Calls are not measured traffic savings.', labels: { requested_calls: 'Bank sync calls combined', flushed_calls: 'Successful final-account sync calls', saved_calls: 'Bank sync calls avoided' } },
   'pt-BR': { title: 'Agrupamento de sincronização bancária', description: 'Da inicialização dos contadores até este relatório. Agrupa imagens completas consecutivas da mesma conta durante uma troca, preservando saldo final e registro completo. Envia antes de outros pacotes, eventos ou retorno. Envios direcionados, inventário, estatísticas e notificações permanecem independentes. Chamadas não são economia medida de tráfego.', labels: { requested_calls: 'Chamadas bancárias agrupadas', flushed_calls: 'Sincronizações finais concluídas', saved_calls: 'Chamadas bancárias evitadas' } }
 };
-Object.entries(currencyLabels).forEach(([locale, labels]) => {
-  translations[locale].sections.lightmanscurrency = labels.title;
-  translations[locale].descriptions.lightmanscurrency = labels.description;
-});
-
 const watutLabels = {
   'zh-CN': { title: 'WATUT 截图复用', description: '从计数器初始化或重置到本次报告。字节仅计压缩截图负载，不含 NBT、BO 或线路封装。客户端节省只属于报告所在客户端；登录补图仅发给同维度附近玩家。', payload: '压缩截图负载', packet: 'WATUT 包分类', labels: { received_image_payload_bytes: '服务器收到的截图负载', received_image_packets: '收到的截图分片', received_state_packets: '收到的界面、聊天与挂机状态包', received_mouse_packets: '收到的鼠标包', received_other_packets: '收到的其他 WATUT 包', client_saved_payload_bytes: '本客户端重复截图节省', client_suppressed_frames: '本客户端抑制的重复帧', server_saved_payload_bytes: '服务器重复截图负载节省', server_suppressed_recipient_frames: '服务器避免的接收者帧', login_replay_payload_bytes: '登录定向补图负载', login_replay_recipient_frames: '登录定向补图帧' } },
   'en-US': { title: 'WATUT image reuse', description: 'From counter initialization or reset to this report. Bytes count compressed screenshot payload only, excluding NBT, BO and socket framing. Client savings belong only to the reporting client; login images go only to nearby players in the same dimension.', payload: 'Compressed image payload', packet: 'WATUT packet category', labels: { received_image_payload_bytes: 'Image payload received by server', received_image_packets: 'Received image fragments', received_state_packets: 'Received GUI, chat and idle status packets', received_mouse_packets: 'Received mouse packets', received_other_packets: 'Other received WATUT packets', client_saved_payload_bytes: 'Image payload saved on this client', client_suppressed_frames: 'Duplicate frames suppressed on this client', server_saved_payload_bytes: 'Duplicate image payload saved by server', server_suppressed_recipient_frames: 'Recipient frames avoided by server', login_replay_payload_bytes: 'Targeted login image payload', login_replay_recipient_frames: 'Targeted login image frames' } },
@@ -144,11 +126,28 @@ Object.assign(watutLabels['pt-BR'].labels, {
 watutLabels['zh-CN'].description += ' 客户端汇总来自支持独立统计的客户端心跳上报，与旧门控估算分开；旧客户端不视为零收益。当前上报人数与历史累计量并非同一覆盖范围；原生旁路分片不计入适配器发送量。';
 watutLabels['en-US'].description += ' Client aggregation comes from capable client heartbeat reports, separate from cadence estimates; legacy clients do not imply zero savings. Current reporting connections differ from historical totals. Native fallback fragments are excluded from adapter sent bytes.';
 watutLabels['pt-BR'].description += ' A agregação vem dos relatórios dos clientes compatíveis, separada das estimativas de frequência; clientes antigos não representam economia zero. Conexões atuais diferem dos totais históricos. Fragmentos nativos não entram nos bytes enviados pelo adaptador.';
+const sectionLabels = {
+  tab_list: tabListLabels,
+  create_sifter: sifterLabels,
+  lightmanscurrency: currencyLabels,
+  watut: watutLabels
+};
+for (const [id, locales] of Object.entries(sectionLabels)) {
+  for (const [locale, labels] of Object.entries(locales)) {
+    translations[locale].sections[id] = labels.title;
+    translations[locale].descriptions[id] = labels.description;
+  }
+}
+for (const [locale, labels] of Object.entries(sifterLabels)) {
+  const { stages, units } = translations[locale];
+  stages.source_sync = labels.stage;
+  units.calls = { 'zh-CN': '次调用', 'en-US': 'calls', 'pt-BR': 'chamadas' }[locale];
+  units.transactions = { 'zh-CN': '次加工', 'en-US': 'processing calls', 'pt-BR': 'processamentos' }[locale];
+}
 for (const [locale, labels] of Object.entries(watutLabels)) {
-  translations[locale].sections.watut = labels.title;
-  translations[locale].descriptions.watut = labels.description;
-  translations[locale].stages.watut_image_payload = labels.payload;
-  translations[locale].stages.watut_semantic_packet = labels.packet;
+  const { stages } = translations[locale];
+  stages.watut_image_payload = labels.payload;
+  stages.watut_semantic_packet = labels.packet;
 }
 
 const recipeLabels = {
@@ -966,7 +965,15 @@ function renderPagination(name, count, rerender) {
 }
 
 function pageSlice(rows, state) { const start = (state.page - 1) * state.size; return rows.slice(start, start + state.size); }
-function metricLabel(item) { const short = item.id.split('.').pop(); return (item.sectionId === 'lightmanscurrency' && currencyLabels[language]?.labels[item.id]) || (item.sectionId === 'create_sifter' && sifterLabels[language]?.labels[item.id]) || (item.sectionId === 'tab_list' && tabListLabels[language]?.labels[item.id]) || (item.sectionId === 'watut' && watutLabels[language]?.labels[item.id]) || (item.sectionId === 'recipe' && recipeLabels[language]?.[item.id]) || (item.sectionId === 'entity_interpolation' && entityInterpolationLabels[language]?.[item.id]) || reportLabels[language]?.[item.id] || metricLabels[language]?.[item.id] || metricLabels[language]?.[short] || item.label; }
+function metricLabel({ sectionId, id, label }) {
+  return sectionLabels[sectionId]?.[language]?.labels[id]
+    || (sectionId === 'recipe' && recipeLabels[language]?.[id])
+    || (sectionId === 'entity_interpolation' && entityInterpolationLabels[language]?.[id])
+    || reportLabels[language]?.[id]
+    || metricLabels[language]?.[id]
+    || metricLabels[language]?.[id.split('.').pop()]
+    || label;
+}
 function metricValue(item) { if (item.unit === 'timestamp') return formatDateTime(item.value); if (item.unit === 'bytes') return bytes(item.value); if (item.unit === 'boolean') return Number(item.value) ? t('enabled') : t('disabled'); return `${new Intl.NumberFormat(language).format(Number(item.value || 0))} ${t('units')[item.unit] || jvmLabels[language][item.unit] || item.unit}`; }
 function totalWire(traffic) { return Number(traffic?.outboundWireBytes || 0) + Number(traffic?.inboundWireBytes || 0); }
 function emptyRow(columns) { return `<tr><td colspan="${columns}" class="empty">${escapeText(t('noData'))}</td></tr>`; }

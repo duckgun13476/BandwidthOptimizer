@@ -15,7 +15,6 @@ import io.netty.util.AttributeKey;
 import net.minecraft.network.protocol.Packet;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -25,8 +24,6 @@ public final class ChannelTransportControlPlane {
     private static final AttributeKey<ControlState> CONTROL_STATE_KEY =
             AttributeKey.valueOf("bandwidthoptimizer:channel_transport_control_state");
 
-    private static final int LISTENER_DIRECT_PACKETS = 1;
-    private static final long LISTENER_DIRECT_NANOS = 0L;
     private static final int MAX_TRACKED_LISTENER_PACKETS = 256;
     private static final Set<String> DIRECT_CUSTOM_PAYLOAD_CHANNELS = Set.of(
             Bandwidthoptimizer.MODID + ":" + Bandwidthoptimizer.versionedNetworkPath("transport"),
@@ -45,25 +42,16 @@ public final class ChannelTransportControlPlane {
     private ChannelTransportControlPlane() {}
 
     public static void observeConnectionSend(Channel channel, Packet<?> packet, Object listener) {
-        if (channel == null || packet == null || !isProxySafeControlEnabled()) {
+        if (channel == null || packet == null || listener == null || !isProxySafeControlEnabled()) {
             return;
         }
 
-        ControlState controlState = getOrCreateControlState(channel);
-        if (listener != null) {
-            ListenerTransportPolicy listenerTransportPolicy = classifyListenerTransportPolicy(packet);
-            controlState.rememberListenerPacket(packet, listenerTransportPolicy);
-            if (BO_Diag_chunkTransportFrames()) {
-                DiagnosticLog.info(DiagnosticToolRegistry.Tool.CHUNK_TRANSPORT_FRAMES, "event=listener_policy_observe action={}, packetClass={}, channel={}",
-                        listenerTransportPolicy.logAction(),
-                        packetClassName(packet),
-                        com.PinkCats.bandwidthoptimizer.channel.ChannelIdentity.shortText(channel)
-                );
-            }
+        getOrCreateControlState(channel).rememberListenerPacket(packet);
+        if (BO_Diag_chunkTransportFrames()) {
+            DiagnosticLog.info(DiagnosticToolRegistry.Tool.CHUNK_TRANSPORT_FRAMES, "event=listener_policy_observe action=direct_bypass, packetClass={}, channel={}",
+                    packetClassName(packet), ChannelIdentity.shortText(channel));
         }
-
     }
-
 
     public static TransportControlDecision beginOutboundPacket(
             ChannelHandlerContext context,
@@ -73,7 +61,7 @@ public final class ChannelTransportControlPlane {
         if (context == null || packet == null || !isProxySafeControlEnabled()) {
             return TransportControlDecision.allow();
         }
-        if (protocolName == null || !"PLAY".equalsIgnoreCase(protocolName)) {
+        if (!"PLAY".equalsIgnoreCase(protocolName)) {
             return TransportControlDecision.forceDirect("protocol_boundary_non_play");
         }
 
@@ -95,7 +83,7 @@ public final class ChannelTransportControlPlane {
                 DiagnosticLog.info(DiagnosticToolRegistry.Tool.CHUNK_TRANSPORT_FRAMES, "event=immediate_policy_consume reason={}, packetClass={}, channel={}",
                         immediateTransportProfile.reason(),
                         packetClassName(packet),
-                        com.PinkCats.bandwidthoptimizer.channel.ChannelIdentity.shortText(context.channel())
+                        ChannelIdentity.shortText(context.channel())
                 );
             }
             return TransportControlDecision.forceImmediateTransport(immediateTransportProfile.reason());
@@ -105,28 +93,14 @@ public final class ChannelTransportControlPlane {
         if (boundaryProfile != BoundaryProfile.NONE) {
             return TransportControlDecision.forceDirect(boundaryProfile.reason());
         }
-        ListenerTransportPolicy listenerTransportPolicy = getOrCreateControlState(context.channel()).consumeListenerPolicy(packet);
-        if (listenerTransportPolicy == ListenerTransportPolicy.IMMEDIATE_TRANSPORT) {
-            if (BO_Diag_chunkTransportFrames()) {
-                DiagnosticLog.info(DiagnosticToolRegistry.Tool.CHUNK_TRANSPORT_FRAMES, "event=listener_policy_consume action={}, packetClass={}, channel={}",
-                        listenerTransportPolicy.logAction(),
-                        packetClassName(packet),
-                        com.PinkCats.bandwidthoptimizer.channel.ChannelIdentity.shortText(context.channel())
-                );
-            }
-            return TransportControlDecision.forceImmediateTransport("packet_send_listener_immediate_transport");
+        if (!getOrCreateControlState(context.channel()).consumeListenerPacket(packet)) {
+            return TransportControlDecision.allow();
         }
-        if (listenerTransportPolicy == ListenerTransportPolicy.DIRECT) {
-            if (BO_Diag_chunkTransportFrames()) {
-                DiagnosticLog.info(DiagnosticToolRegistry.Tool.CHUNK_TRANSPORT_FRAMES, "event=listener_policy_consume action={}, packetClass={}, channel={}",
-                        listenerTransportPolicy.logAction(),
-                        packetClassName(packet),
-                        com.PinkCats.bandwidthoptimizer.channel.ChannelIdentity.shortText(context.channel())
-                );
-            }
-            return TransportControlDecision.forceDirect("packet_send_listener");
+        if (BO_Diag_chunkTransportFrames()) {
+            DiagnosticLog.info(DiagnosticToolRegistry.Tool.CHUNK_TRANSPORT_FRAMES, "event=listener_policy_consume action=direct_bypass, packetClass={}, channel={}",
+                    packetClassName(packet), ChannelIdentity.shortText(context.channel()));
         }
-        return getOrCreateControlState(context.channel()).consumeDirectPermit();
+        return TransportControlDecision.forceDirect("packet_send_listener");
     }
 
     private static boolean isProxySafeControlEnabled() {
@@ -140,16 +114,6 @@ public final class ChannelTransportControlPlane {
 
     private static boolean BO_Diag_chunkTransportFrames() {
         return DiagnosticToolRegistry.isEnabled(DiagnosticToolRegistry.Tool.CHUNK_TRANSPORT_FRAMES);
-    }
-
-    private static ListenerTransportPolicy classifyListenerTransportPolicy(Packet<?> packet) {
-        String packetClassName = packetClassName(packet);
-        if (packetClassName.endsWith("ClientboundStartConfigurationPacket")
-                || packetClassName.endsWith("ClientboundUpdateRecipesPacket")
-                || packetClassName.endsWith("ClientboundRecipePacket")) {
-            return ListenerTransportPolicy.DIRECT;
-        }
-        return ListenerTransportPolicy.DIRECT;
     }
 
     private static ImmediateTransportProfile classifyImmediateTransport(Packet<?> packet) {
@@ -282,75 +246,24 @@ public final class ChannelTransportControlPlane {
         }
     }
 
-    private enum ListenerTransportPolicy {
-        NONE("none"),
-        DIRECT("direct_bypass"),
-        IMMEDIATE_TRANSPORT("immediate_transport");
-
-        private final String logAction;
-
-        ListenerTransportPolicy(String logAction) {
-            this.logAction = logAction;
-        }
-
-        private String logAction() {
-            return this.logAction;
-        }
-    }
-
-    private record TrackedListenerPacket(Packet<?> packet, ListenerTransportPolicy policy) {}
-
     private static final class ControlState {
-        private int directPackets;
-        private long directUntilNanos;
-        private String directReason = "";
-        private final List<TrackedListenerPacket> listenerPackets = new ArrayList<>();
+        private final List<Packet<?>> listenerPackets = new ArrayList<>();
 
-        private synchronized void rememberListenerPacket(Packet<?> packet, ListenerTransportPolicy policy) {
-            if (packet == null || policy == null || policy == ListenerTransportPolicy.NONE) {
-                return;
+        private synchronized void rememberListenerPacket(Packet<?> packet) {
+            if (listenerPackets.size() >= MAX_TRACKED_LISTENER_PACKETS) {
+                listenerPackets.remove(0);
             }
-            while (this.listenerPackets.size() >= MAX_TRACKED_LISTENER_PACKETS) {
-                this.listenerPackets.remove(0);
-            }
-            this.listenerPackets.add(new TrackedListenerPacket(packet, policy));
+            listenerPackets.add(packet);
         }
-        
-        private synchronized ListenerTransportPolicy consumeListenerPolicy(Packet<?> packet) {
-            if (packet == null || this.listenerPackets.isEmpty()) {
-                return ListenerTransportPolicy.NONE;
-            }
-            Iterator<TrackedListenerPacket> iterator = this.listenerPackets.iterator();
-            while (iterator.hasNext()) {
-                TrackedListenerPacket trackedListenerPacket = iterator.next();
-                if (trackedListenerPacket.packet() == packet) {
-                    iterator.remove();
-                    return trackedListenerPacket.policy();
+
+        private synchronized boolean consumeListenerPacket(Packet<?> packet) {
+            for (int i = 0; i < listenerPackets.size(); i++) {
+                if (listenerPackets.get(i) == packet) {
+                    listenerPackets.remove(i);
+                    return true;
                 }
             }
-            return ListenerTransportPolicy.NONE;
-        }
-
-        private synchronized void armDirectWindow(int packets, long nanos, String reason, boolean extendByTime) {
-            long nowNanos = System.nanoTime();
-            this.directPackets = Math.max(this.directPackets, Math.max(packets, 0));
-            if (extendByTime && nanos > 0L) {
-                this.directUntilNanos = Math.max(this.directUntilNanos, nowNanos + nanos);
-            }
-            this.directReason = reason == null ? "" : reason;
-        }
-
-        private synchronized TransportControlDecision consumeDirectPermit() {
-            long nowNanos = System.nanoTime();
-            boolean hasPacketPermit = this.directPackets > 0;
-            boolean hasTimePermit = nowNanos <= this.directUntilNanos;
-            if (!hasPacketPermit && !hasTimePermit) {
-                return TransportControlDecision.allow();
-            }
-            if (this.directPackets > 0) {
-                this.directPackets--;
-            }
-            return TransportControlDecision.forceDirect(this.directReason);
+            return false;
         }
     }
 

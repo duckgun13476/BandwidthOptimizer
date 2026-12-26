@@ -10,7 +10,6 @@ import com.PinkCats.bandwidthoptimizer.chunk.refresh.LoadedChunkUpdateTracker;
 import com.PinkCats.bandwidthoptimizer.chunk.refresh.UpdatedChunkCacheStats;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 
 /** Opt-in experiment: coalesce updates into one snapshot before native unload. */
 public final class LoadedChunkCacheRefresh {

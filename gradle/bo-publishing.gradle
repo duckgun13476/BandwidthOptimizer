@@ -445,10 +445,6 @@ ext.boRetryPublishRequest = { boolean idempotent, String operationLabel, Closure
     }
 }
 
-ext.boRetryUnauthorized = { Closure request ->
-    return boRetryPublishRequest(true, "Publishing request for ${project.path}", request)
-}
-
 ext.boHttpGetJson = { String url, Map<String, String> headers = [:], boolean notFoundAsNull = false ->
     boRetryPublishRequest(true, "GET ${url} (${project.path})") {
         HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection()

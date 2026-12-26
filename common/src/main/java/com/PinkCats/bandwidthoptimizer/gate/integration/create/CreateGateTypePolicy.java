@@ -90,12 +90,6 @@ public final class CreateGateTypePolicy {
                 && WORKER_BLOCK_ENTITY_TYPES.contains(path(typeKey));
     }
 
-    static boolean shouldHoldGeneralWhileBackground(String typeKey) {
-        return shouldHoldWhileBackground(typeKey)
-                && !isTransferBlockEntity(typeKey)
-                && !isWorkerBlockEntity(typeKey);
-    }
-
     public static BackgroundRecoveryGroup backgroundRecoveryGroup(String typeKey) {
         if (!CreateBlockEntityUpdateGate.isEnabled() || !shouldHoldWhileBackground(typeKey)) {
             return BackgroundRecoveryGroup.NONE;

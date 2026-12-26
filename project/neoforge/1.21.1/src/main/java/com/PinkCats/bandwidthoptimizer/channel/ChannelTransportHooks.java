@@ -14,7 +14,6 @@ import com.PinkCats.bandwidthoptimizer.channel.access.PacketDecoderFlowAccess;
 import com.PinkCats.bandwidthoptimizer.channel.access.PacketDecoderProtocolInfoAccess;
 import com.PinkCats.bandwidthoptimizer.channel.access.PacketEncoderFlowAccess;
 import com.PinkCats.bandwidthoptimizer.channel.access.PacketEncoderProtocolInfoAccess;
-import com.PinkCats.bandwidthoptimizer.channel.algorithm.KineticChannel;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.batch.ChannelTransportBatchManager;
 import com.PinkCats.bandwidthoptimizer.util.annotation.Incomplete;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.ChannelTransportOperationTelemetry;
@@ -42,7 +41,6 @@ import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPromise;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.network.Connection;
 import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.ProtocolInfo;
@@ -460,7 +458,7 @@ public final class ChannelTransportHooks {
                                     transportSession,
                                     List.of(transportInputPacketBytes)
                             )
-                            : KineticChannel.processOutboundPacket(transportSession, transportInputPacketBytes);
+                            : ChannelTransportPacketCodec.wrapPacket(transportSession, transportInputPacketBytes);
             if (wrappedFrame == null) {
                 throw new IllegalStateException("Stateful transport wrap returned no carrier");
             }
@@ -640,7 +638,7 @@ public final class ChannelTransportHooks {
         }
         ChannelTransportPacketCodec.UnwrappedTransportFrame unwrappedFrame;
         try {
-            unwrappedFrame = KineticChannel.tryUnpackInboundPacket(transportSession, inboundPacketBytes);
+            unwrappedFrame = ChannelTransportPacketCodec.tryUnwrapPacket(transportSession, inboundPacketBytes);
         } catch (ChannelTransportPacketCodec.StreamingRecoveryException exception) {
             requestInboundStreamingRecovery(context, packetDecoderFlowAccess, transportSession, exception);
             in.readerIndex(in.writerIndex());
@@ -703,7 +701,7 @@ public final class ChannelTransportHooks {
                     index = replaceDecodedCarrierWithRestoredPackets(out, index, List.of());
                     continue;
                 }
-                unwrappedFrame = KineticChannel.tryUnpackInboundPacket(transportSession, transportFrameBytes);
+                unwrappedFrame = ChannelTransportPacketCodec.tryUnwrapPacket(transportSession, transportFrameBytes);
             } catch (ChannelTransportPacketCodec.StreamingRecoveryException exception) {
                 requestInboundStreamingRecovery(context, packetDecoderFlowAccess, transportSession, exception);
                 expandedAny = true;

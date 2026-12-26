@@ -11,7 +11,6 @@ import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportHooks;
 import com.PinkCats.bandwidthoptimizer.channel.ChannelTransportAdaptiveBypass;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.ChannelTransportAlgorithmId;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.ChannelTransportPayloadLimits;
-import com.PinkCats.bandwidthoptimizer.channel.algorithm.KineticChannel;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.batch.ChannelTransportBatchManager;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.ChannelTransportOperationTelemetry;
 import com.PinkCats.bandwidthoptimizer.channel.algorithm.zstd.KineticStreamingLayer;
@@ -221,12 +220,12 @@ public final class ChannelTransportRoundTripMain {
             ChannelTransportAlgorithmId algorithmId,
             TestCase testCase
     ) {
-        var wrappedFrame = KineticChannel.processOutboundPacket(senderSession, testCase.packetBytes());
+        var wrappedFrame = ChannelTransportPacketCodec.wrapPacket(senderSession, testCase.packetBytes());
         if (wrappedFrame == null) {
             throw new IllegalStateException("Wrap unexpectedly returned null for " + testCase.name());
         }
 
-        var unwrappedFrame = KineticChannel.tryUnpackInboundPacket(receiverSession, wrappedFrame.transportFrameBytes());
+        var unwrappedFrame = ChannelTransportPacketCodec.tryUnwrapPacket(receiverSession, wrappedFrame.transportFrameBytes());
         if (unwrappedFrame == null) {
             throw new IllegalStateException("Unwrap unexpectedly returned null for " + testCase.name());
         }
@@ -263,7 +262,7 @@ public final class ChannelTransportRoundTripMain {
 
     private static void verifyNonTransportPassThrough(ChannelTransportSession receiverSession) {
         byte[] vanillaPacketBytes = utf8Bytes("not-a-transport-frame");
-        var result = KineticChannel.tryUnpackInboundPacket(receiverSession, vanillaPacketBytes);
+        var result = ChannelTransportPacketCodec.tryUnwrapPacket(receiverSession, vanillaPacketBytes);
         if (result != null) {
             throw new IllegalStateException("Non-transport bytes should not be unwrapped");
         }
@@ -293,7 +292,7 @@ public final class ChannelTransportRoundTripMain {
                 throw new IllegalStateException("Default batch should use one literal mapping entry without dictionary state.");
             }
 
-            var unwrappedFrame = KineticChannel.tryUnpackInboundPacket(receiverSession, wrappedFrame.transportFrameBytes());
+            var unwrappedFrame = ChannelTransportPacketCodec.tryUnwrapPacket(receiverSession, wrappedFrame.transportFrameBytes());
             if (unwrappedFrame == null || unwrappedFrame.restoredPacketCount() != packetBytesList.size()) {
                 throw new IllegalStateException("Default stateless batch did not restore the expected packet count.");
             }
@@ -325,7 +324,7 @@ public final class ChannelTransportRoundTripMain {
             throw new IllegalStateException("Light batch should use one literal mapping entry without dictionary additions.");
         }
 
-        var unwrappedFrame = KineticChannel.tryUnpackInboundPacket(receiverSession, wrappedFrame.transportFrameBytes());
+        var unwrappedFrame = ChannelTransportPacketCodec.tryUnwrapPacket(receiverSession, wrappedFrame.transportFrameBytes());
         if (unwrappedFrame == null || unwrappedFrame.restoredPacketCount() != packetBytesList.size()) {
             throw new IllegalStateException("Light batch did not restore the expected packet count.");
         }
@@ -349,7 +348,7 @@ public final class ChannelTransportRoundTripMain {
             throw new IllegalStateException("Large light batch wrap did not produce a batch transport frame.");
         }
 
-        var unwrappedFrame = KineticChannel.tryUnpackInboundPacket(receiverSession, wrappedFrame.transportFrameBytes());
+        var unwrappedFrame = ChannelTransportPacketCodec.tryUnwrapPacket(receiverSession, wrappedFrame.transportFrameBytes());
         if (unwrappedFrame == null || unwrappedFrame.restoredPacketCount() != packetBytesList.size()) {
             throw new IllegalStateException("Large light batch did not restore the expected packet count.");
         }
@@ -375,7 +374,7 @@ public final class ChannelTransportRoundTripMain {
             throw new IllegalStateException("Many-small-packet batch wrap did not produce a batch transport frame.");
         }
 
-        var unwrappedFrame = KineticChannel.tryUnpackInboundPacket(receiverSession, wrappedFrame.transportFrameBytes());
+        var unwrappedFrame = ChannelTransportPacketCodec.tryUnwrapPacket(receiverSession, wrappedFrame.transportFrameBytes());
         if (unwrappedFrame == null || unwrappedFrame.restoredPacketCount() != packetBytesList.size()) {
             throw new IllegalStateException("Many-small-packet batch did not restore the expected packet count.");
         }
