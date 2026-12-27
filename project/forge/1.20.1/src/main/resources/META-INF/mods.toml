@@ -9,6 +9,7 @@ license = "${mod_license}"
     version = "${mod_version}"
     displayName = "${mod_name}"
     authors = "${mod_authors}"
+    credits = "${mod_contributors}"
     description = '''${mod_description}'''
 
 [[dependencies."${mod_id}"]]

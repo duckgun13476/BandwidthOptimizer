@@ -1,3 +1,13 @@
+#### v5.11.36.185-release
+
+1. Fixed missing block updates after returning from background idle on Fabric 1.21.1, 26.1.2, 26.2, and 26.3. Players now see the latest blocks without reconnecting.
+2. Reduced memory allocations during streaming Zstd compression and decompression.
+3. Batched chunk acknowledgements on streaming connections to send fewer network frames.
+4. Added eight missing Brazilian Portuguese translations for chat encryption status and disconnect messages.
+5. Shared more code across Minecraft versions and loaders and removed obsolete network and cache code.
+
+Thanks to Elec-Koi for co-developing the Zstd and chunk acknowledgement optimizations.
+
 #### v5.11.36.180-release
 
 Hotfix: Fixed singleplayer worlds failing to open when chat encryption is enabled and the client only has a server public key. Remote LAN players still authenticate when the host requires encrypted chat.

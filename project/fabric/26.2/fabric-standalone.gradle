@@ -170,6 +170,7 @@ processResources {
             mod_name          : mod_name,
             mod_version       : mod_version,
             mod_authors       : mod_authors,
+            mod_contributors  : mod_contributors,
             mod_description   : mod_description,
             mod_license       : mod_license,
             loader_version    : '0.19.3',

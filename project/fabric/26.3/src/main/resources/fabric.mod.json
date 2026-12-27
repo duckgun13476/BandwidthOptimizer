@@ -7,6 +7,9 @@
   "authors": [
     "${mod_authors}"
   ],
+  "contributors": [
+    "${mod_contributors}"
+  ],
   "license": "${mod_license}",
   "icon": "icon.png",
   "environment": "*",
