@@ -59,6 +59,8 @@ public final class ChunkPersistentClientCache {
     private static final String MANIFEST_REFRESH_ENABLED_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheManifestRefreshEnabled";
     private static final String MANIFEST_REFRESH_INTERVAL_MILLIS_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheManifestRefreshMillis";
     private static final String MANIFEST_REFRESH_QUIET_MILLIS_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheManifestRefreshQuietMillis";
+    private static final String MANIFEST_DELTA_ENABLED_PROPERTY = "bandwidthoptimizer.chunk.manifestDelta.enabled";
+    private static final String RESTORED_TRANSPORT_FULL_REASON = "persistent_cache_from_restored_transport_full";
     private static final String ZIP_LEVEL_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheZipLevel";
     private static final String CHECKPOINT_INTERVAL_MILLIS_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheCheckpointMillis";
     private static final String MAX_PENDING_STORE_TASKS_PROPERTY = "bandwidthoptimizer.clientPersistentChunkCacheMaxPendingStores";
@@ -72,6 +74,7 @@ public final class ChunkPersistentClientCache {
     private static final int DEFAULT_MANIFEST_LIMIT = 512;
     private static final int DEFAULT_MANIFEST_BATCH_ENTRIES = 512;
     private static final boolean DEFAULT_MANIFEST_REFRESH_ENABLED = true;
+    private static final boolean DEFAULT_MANIFEST_DELTA_ENABLED = true;
     private static final long DEFAULT_MANIFEST_REFRESH_INTERVAL_MILLIS = 5_000L;
     private static final long DEFAULT_MANIFEST_REFRESH_QUIET_MILLIS = 8_000L;
     private static final int DEFAULT_ZIP_LEVEL = 2;
@@ -110,6 +113,8 @@ public final class ChunkPersistentClientCache {
             AttributeKey.valueOf("bandwidthoptimizer:persistent_prepared_ready");
     private static final AttributeKey<Long> MANIFEST_GATE_GENERATION_KEY =
             AttributeKey.valueOf("bandwidthoptimizer:persistent_manifest_generation");
+    private static final AttributeKey<ConcurrentHashMap<String, String>> ADVERTISED_MANIFEST_STATE_KEY =
+            AttributeKey.valueOf("bandwidthoptimizer:persistent_advertised_manifest");
     private static final int MAX_PREPARED_READY_ENTRIES = 576;
     private static final long MAX_PREPARED_READY_EXTRA_BYTES = 32L * 1024L * 1024L;
     private static final long PREPARED_READY_TTL_NANOS = TimeUnit.SECONDS.toNanos(5L);
@@ -613,7 +618,19 @@ public final class ChunkPersistentClientCache {
                 }
                 Set<String> evictedHashes = putReadyBlobLocked(fingerprint.hashHex(), restoredPacketBytes);
                 markDirty(restoredPacketBytes.length);
-                markManifestRefreshDirty();
+                if (isManifestDeltaEnabled()
+                        && RESTORED_TRANSPORT_FULL_REASON.equals(frame.reason())
+                        && activeManifestRefreshChannel != null
+                        && serverScopeHash.equals(activeServerScopeHash)) {
+                    recordServerKnownChunk(
+                            activeManifestRefreshChannel,
+                            frame,
+                            fingerprint.hashHex(),
+                            restoredPacketBytes.length
+                    );
+                } else {
+                    markManifestRefreshDirty();
+                }
                 hotPathMutation = updateHotPathTrackingLocked(
                         serverScopeHash,
                         scopeGeneration,
@@ -968,6 +985,7 @@ public final class ChunkPersistentClientCache {
                     manifestGeneration,
                     safeText(reason, "persistent_client_cache_manifest") + "_batch"
             )) {
+                recordAdvertisedManifestEntries(channel, batch);
                 sentCount += batch.size();
             }
         }
@@ -1046,12 +1064,33 @@ public final class ChunkPersistentClientCache {
         long manifestGeneration = currentManifestGateGeneration(channel);
 
         List<ManifestEntry> entries = loadManifestEntries(serverScopeHash);
-        List<PreparedReadySeed> advertisedEntries = capturePreparedReadySeeds(serverScopeHash, entries);
+        List<ManifestEntry> entriesToSend = isManifestDeltaEnabled()
+                ? filterDeltaManifestEntries(entries, getOrCreateAdvertisedManifestState(channel))
+                : entries;
+        if (isManifestDeltaEnabled() && entriesToSend.isEmpty()) {
+            synchronized (LOCK) {
+                manifestRefreshSentGeneration = Math.max(manifestRefreshSentGeneration, generation);
+                if (manifestRefreshInFlightGeneration <= generation) {
+                    manifestRefreshInFlightGeneration = 0L;
+                }
+            }
+            if (shouldLogCacheDiagnose()) {
+                Bandwidthoptimizer.LOGGER.info(
+                        "[ChunkPersistentCache][Manifest][RefreshSkipDeltaEmpty] channel={}, entries={}, generation={}, reason={}",
+                        manifestKey,
+                        entries.size(),
+                        generation,
+                        safeText(reason, "persistent_client_cache_manifest_refresh")
+                );
+            }
+            return;
+        }
+        List<PreparedReadySeed> advertisedEntries = capturePreparedReadySeeds(serverScopeHash, entriesToSend);
         ArrayList<ManifestBatchPayload> batchPayloads = new ArrayList<>();
         int batchEntries = manifestBatchEntries();
-        for (int startIndex = 0; startIndex < entries.size(); startIndex += batchEntries) {
-            int endIndex = Math.min(startIndex + batchEntries, entries.size());
-            List<ManifestEntry> batch = entries.subList(startIndex, endIndex);
+        for (int startIndex = 0; startIndex < entriesToSend.size(); startIndex += batchEntries) {
+            int endIndex = Math.min(startIndex + batchEntries, entriesToSend.size());
+            List<ManifestEntry> batch = entriesToSend.subList(startIndex, endIndex);
             batchPayloads.add(new ManifestBatchPayload(
                     ChunkPersistentClientCacheManifestBatchCodec.encode(batch, safeText(reason, "persistent_client_cache_manifest_refresh"), com.PinkCats.bandwidthoptimizer.chunk.integration.transport.envelope.ChunkCoreOverlayCapability.supported(channel)),
                     batch.size()
@@ -1087,6 +1126,9 @@ public final class ChunkPersistentClientCache {
                 )) {
                     sentCount += batchPayload.entryCount;
                 }
+            }
+            if (sentCount > 0) {
+                recordAdvertisedManifestEntries(channel, entriesToSend);
             }
             ChunkTransportControlFrameSender.sendPersistentClientCacheManifestComplete(
                     channel,
@@ -1205,6 +1247,9 @@ public final class ChunkPersistentClientCache {
                 )) {
                     sentCount += batchPayload.entryCount;
                 }
+            }
+            if (sentCount > 0) {
+                recordAdvertisedManifestEntries(channel, entries);
             }
             ChunkTransportControlFrameSender.sendPersistentClientCacheManifestComplete(
                     channel,
@@ -2427,6 +2472,106 @@ public final class ChunkPersistentClientCache {
         ));
     }
 
+    static boolean isManifestDeltaEnabled() {
+        return Boolean.parseBoolean(System.getProperty(
+                MANIFEST_DELTA_ENABLED_PROPERTY,
+                Boolean.toString(DEFAULT_MANIFEST_DELTA_ENABLED)
+        ));
+    }
+
+    private static ConcurrentHashMap<String, String> getOrCreateAdvertisedManifestState(Channel channel) {
+        if (channel == null) {
+            return new ConcurrentHashMap<>();
+        }
+        ConcurrentHashMap<String, String> existing = channel.attr(ADVERTISED_MANIFEST_STATE_KEY).get();
+        if (existing != null) {
+            return existing;
+        }
+        ConcurrentHashMap<String, String> created = new ConcurrentHashMap<>();
+        ConcurrentHashMap<String, String> raced = channel.attr(ADVERTISED_MANIFEST_STATE_KEY).setIfAbsent(created);
+        return raced == null ? created : raced;
+    }
+
+    private static void clearAdvertisedManifestState(Channel channel) {
+        if (channel != null) {
+            channel.attr(ADVERTISED_MANIFEST_STATE_KEY).set(null);
+        }
+    }
+
+    static String manifestAdvertisedKey(ManifestEntry entry) {
+        if (entry == null || entry.coordinate() == null || !entry.coordinate().present()) {
+            return "";
+        }
+        return safeText(entry.protocolName(), "PLAY")
+                + "|" + entry.coordinate().chunkX()
+                + "|" + entry.coordinate().chunkZ();
+    }
+
+    static String manifestAdvertisedSignature(ManifestEntry entry) {
+        if (entry == null) {
+            return "";
+        }
+        return safeText(entry.payloadHash(), "")
+                + "|" + Math.max(entry.encodedBytes(), 0)
+                + "|" + safeText(entry.coreHash(), "");
+    }
+
+    static List<ManifestEntry> filterDeltaManifestEntries(
+            List<ManifestEntry> entries,
+            Map<String, String> advertisedState
+    ) {
+        if (entries == null || entries.isEmpty()) {
+            return List.of();
+        }
+        if (advertisedState == null || advertisedState.isEmpty()) {
+            return entries;
+        }
+        ArrayList<ManifestEntry> delta = new ArrayList<>();
+        for (ManifestEntry entry : entries) {
+            String key = manifestAdvertisedKey(entry);
+            String signature = manifestAdvertisedSignature(entry);
+            if (key.isEmpty() || !signature.equals(advertisedState.get(key))) {
+                delta.add(entry);
+            }
+        }
+        return delta;
+    }
+
+    static void recordAdvertisedManifestEntries(Channel channel, List<ManifestEntry> entries) {
+        if (channel == null || entries == null || entries.isEmpty()) {
+            return;
+        }
+        ConcurrentHashMap<String, String> state = getOrCreateAdvertisedManifestState(channel);
+        for (ManifestEntry entry : entries) {
+            String key = manifestAdvertisedKey(entry);
+            if (!key.isEmpty()) {
+                state.put(key, manifestAdvertisedSignature(entry));
+            }
+        }
+    }
+
+    static void recordServerKnownChunk(
+            Channel channel,
+            ChunkHotspotFrame frame,
+            String payloadHash,
+            int encodedBytes
+    ) {
+        if (channel == null
+                || frame == null
+                || frame.coordinate() == null
+                || !frame.coordinate().present()
+                || payloadHash == null
+                || payloadHash.isBlank()) {
+            return;
+        }
+        ConcurrentHashMap<String, String> state = getOrCreateAdvertisedManifestState(channel);
+        String key = safeText(frame.protocolName(), "PLAY")
+                + "|" + frame.coordinate().chunkX()
+                + "|" + frame.coordinate().chunkZ();
+        String signature = payloadHash + "|" + Math.max(encodedBytes, 0) + "|";
+        state.put(key, signature);
+    }
+
     private static long manifestRefreshIntervalMillis() {
         return Math.max(
                 readLongProperty(MANIFEST_REFRESH_INTERVAL_MILLIS_PROPERTY, DEFAULT_MANIFEST_REFRESH_INTERVAL_MILLIS),
@@ -2666,6 +2811,7 @@ public final class ChunkPersistentClientCache {
         if (channel != null && channelId != null && !channelId.isBlank()) {
             MANIFEST_SENT_CHANNELS.removeIf(key -> key.startsWith(channelId + "|"));
         }
+        clearAdvertisedManifestState(channel);
     }
 
     private static boolean hasManifestForChannel(Channel channel) {
@@ -2700,6 +2846,7 @@ public final class ChunkPersistentClientCache {
         }
         if (channel != null) {
             MANIFEST_SENT_CHANNELS.removeIf(key -> key.startsWith(com.PinkCats.bandwidthoptimizer.channel.ChannelIdentity.longText(channel) + "|"));
+            clearAdvertisedManifestState(channel);
         }
         prepareReadyScopeAsync(channel, serverScopeHash.toLowerCase(Locale.ROOT));
         if (shouldLogCacheDiagnose()) {

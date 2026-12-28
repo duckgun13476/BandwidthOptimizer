@@ -140,6 +140,11 @@ public abstract class PacketOutPipeMixin<T extends PacketListener> implements Pa
         if (commandTreeCandidate.dropped()) {
             return;
         }
+        com.PinkCats.bandwidthoptimizer.channel.packet.ClientboundBlockEntityDataDeduplicator.Candidate blockEntityCandidate =
+                com.PinkCats.bandwidthoptimizer.channel.packet.ClientboundBlockEntityDataDeduplicator.inspect(context, packet, this.protocolInfo.flow(), out, this.bandwidthoptimizer$writerIndexBefore);
+        if (blockEntityCandidate.dropped()) {
+            return;
+        }
         IdleGateBackgroundPacketGate.recordPassedPacket(context == null ? null : context.channel(), packet, this.protocolInfo.flow(), encodedByteLength);
         com.PinkCats.bandwidthoptimizer.channel.ChannelOutboundBurstWarning.recordLogicalPacket(context, this.protocolInfo.flow(), packet.getClass().getName() + " payloadChannel=" + com.PinkCats.bandwidthoptimizer.integration.minecraft.CustomPayloadPacketCompat.payloadChannel(packet), encodedByteLength);
         if (ChannelTransportStreamingEpochGate.deferIfClosed(
@@ -151,6 +156,7 @@ public abstract class PacketOutPipeMixin<T extends PacketListener> implements Pa
         )) {
             ClientboundCommandTreeDeduplicator.commit(commandTreeCandidate);
             com.PinkCats.bandwidthoptimizer.channel.packet.ClientboundTabListDeduplicator.commit(tabListCandidate);
+            com.PinkCats.bandwidthoptimizer.channel.packet.ClientboundBlockEntityDataDeduplicator.commit(blockEntityCandidate);
             return;
         }
         long returnHookStartNanos = System.nanoTime();
@@ -188,6 +194,7 @@ public abstract class PacketOutPipeMixin<T extends PacketListener> implements Pa
             com.PinkCats.bandwidthoptimizer.channel.ChannelOutboundBurstWarning.recordWireFrame(context, this.protocolInfo.flow(), out.writerIndex() - this.bandwidthoptimizer$writerIndexBefore, false);
             ClientboundCommandTreeDeduplicator.commit(commandTreeCandidate);
             com.PinkCats.bandwidthoptimizer.channel.packet.ClientboundTabListDeduplicator.commit(tabListCandidate);
+            com.PinkCats.bandwidthoptimizer.channel.packet.ClientboundBlockEntityDataDeduplicator.commit(blockEntityCandidate);
             HotpathCostProbe.end("transportWrap", stageStartNanos);
             long hookNanos = System.nanoTime() - returnHookStartNanos;
 
