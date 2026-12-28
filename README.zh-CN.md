@@ -161,6 +161,18 @@ BO 用 Ed25519 验证服务器身份，使用临时 X25519 密钥协商和双向
 
 当某条优化路径无法安全维持原始语义时，BO 会使用经过校验的回退或恢复路径。提交兼容性报告时，请附上 Minecraft 版本、加载器、BO 版本、相关客户端/服务端/代理日志，以及可用的 BO Stats 报告链接。
 
+## 从源码构建 NeoForge 1.21.1
+
+这个目标把 TorqueAPI 运行库内嵌在 BO 中。玩家无需另装 TorqueAPI。其他模组已内嵌旧版 TorqueAPI 时，旧版仍会出现在模组列表里。
+
+开发时先在 TorqueAPI 的 Gradle 8 工程执行 `:layer-neoforge-1.21.1:gameLibraryJar`，版本须与 [torqueVersion](project/neoforge/1.21.1/gradle.properties) 一致。然后在 BO 根目录运行以下命令，将路径替换为自己的 TorqueAPI 源码目录。
+
+```powershell
+.\gradlew.bat :neoforge-1.21.1:build -PtorqueRoot=E:/path/to/TorqueAPI
+```
+
+也可以设置环境变量 `TORQUE_API_ROOT`，或在 BO 根目录未纳入版本控制的 `local.properties` 中写入 `torqueRoot=E:/path/to/TorqueAPI`。构建会核对[受信任的 SHA-256](gradle/bo-trusted-dependencies.properties)。快照变更时，先复核新产物，再一起重新构建使用该快照的宿主模组。
+
 ## 许可证
 
 本项目使用 GNU LGPL 2.1 或任何更高版本（`LGPL-2.1-or-later`）许可证。

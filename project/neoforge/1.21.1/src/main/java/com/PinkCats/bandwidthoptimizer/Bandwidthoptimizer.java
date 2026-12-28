@@ -18,7 +18,7 @@ import com.PinkCats.bandwidthoptimizer.report.ChannelTransportCompressionCapture
 import com.PinkCats.bandwidthoptimizer.report.ChannelTransportPacketRankCaptureManager;
 import com.PinkCats.bandwidthoptimizer.server.stat.ServerBandwidthStatsNetworkChannel;
 import com.mojang.logging.LogUtils;
-import com.pinkcats.torque.layer.TorqueLayer;
+import com.pinkcats.torque.embedded.neoforge.EmbeddedTorque;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -60,7 +60,7 @@ public class Bandwidthoptimizer {
         }
         ChunkHotspotVerifyHooks.initializeOutputFiles();
         ChannelTransportRuntimeGuard.initialize();
-        BandwidthOptimizerLifecycle.register(TorqueLayer.platform());
+        BandwidthOptimizerLifecycle.register(EmbeddedTorque.install());
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ChunkPersistentClientCache.startAsyncPreload("neoforge_client_startup");
         }
@@ -100,7 +100,6 @@ public class Bandwidthoptimizer {
         IdleGateNetworkChannel.register();
         ServerBoLogExportNetworkChannel.register();
         PacketClassTraceNetworkChannel.register();
-        BandwidthOptimizerLifecycle.register(TorqueLayer.platform());
     }
 
     @SubscribeEvent

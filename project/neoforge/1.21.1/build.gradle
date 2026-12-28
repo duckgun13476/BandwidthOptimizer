@@ -191,15 +191,23 @@ neoForge {
     }
 }
 
-def neoforgeExcludedCommonJava = [
-        'com/PinkCats/bandwidthoptimizer/chunk/packet/ClientboundPlayPacketCodec.java'
-]
+// Only this loader uses Torque's isolated API. Keep the shared Java sources usable by the other loaders.
+def embeddedCommon = tasks.register('prepareEmbeddedCommon', Sync) {
+    from(rootProject.file('common/src/main/java')) {
+        exclude 'com/PinkCats/bandwidthoptimizer/chunk/packet/ClientboundPlayPacketCodec.java'
+        filesMatching(['**/BandwidthOptimizerLifecycle.java', '**/platform/TorqueNative.java']) {
+            filter { String line -> line.replace('com.pinkcats.torque.layer.', 'com.pinkcats.torque.embedded.') }
+        }
+    }
+    filteringCharset = 'UTF-8'
+    into layout.buildDirectory.dir('generated/sources/embeddedCommon')
+}
 
 sourceSets {
     main {
         java.srcDir rootProject.file('project/modern-common/src/main/java')
         java.srcDir rootProject.file('project/fml-common/src/main/java')
-        java.srcDir rootProject.file('common/src/main/java')
+        java.srcDir embeddedCommon
         java.srcDir rootProject.file('project/1.21.1-common/src/main/java')
         java.srcDir rootProject.file('project/neoforge/common/src/main/java')
         java.srcDir project.file('src/main/java')
@@ -279,35 +287,57 @@ tasks.register('runCoreMetadataRegression', JavaExec) {
     }
 }
 
-tasks.named('compileJava', JavaCompile).configure {
-    setSource(files(
-            rootProject.fileTree('project/neoforge/common/src/main/java'),
-            project.fileTree('src/main/java'),
-            rootProject.fileTree('project/modern-common/src/main/java'),
-            rootProject.fileTree('project/fml-common/src/main/java'),
-            rootProject.fileTree('project/1.21.1-common/src/main/java'),
-            rootProject.fileTree('common/src/main/java') {
-                exclude neoforgeExcludedCommonJava
-            }
-    ))
-}
-
 tasks.named('compileTestJava', JavaCompile).configure {
     classpath += sourceSets.main.runtimeClasspath
 }
 
-repositories {
-    maven {
-        name = 'PinkCatsMaven'
-        url = uri('https://logistics.aisaveworld.tech/d/share/maven/torque')
-        content {
-            includeGroup 'com.pinkcats.torque'
+// The embedded runtime is currently a local, checksum-pinned build. Other targets can
+// still be configured without a TorqueAPI checkout.
+def localTorqueRoot = providers.fileContents(rootProject.layout.projectDirectory.file('local.properties')).asText.map { text ->
+    def local = new Properties()
+    local.load(new StringReader(text))
+    local.getProperty('torqueRoot')
+}
+def torqueCheckout = providers.gradleProperty('torqueRoot')
+        .orElse(providers.environmentVariable('TORQUE_API_ROOT'))
+        .orElse(localTorqueRoot)
+        .map { rootProject.file(it) }.orNull
+def runtimeName = "TorqueAPI-${minecraft_version}-neoforge-runtime-${torqueVersion}.jar"
+def runtimeJar = torqueCheckout ? new File(torqueCheckout, "project/neoforge/${minecraft_version}/build/libs/${runtimeName}") : null
+def rangeScript = torqueCheckout ? new File(torqueCheckout, 'gradle/torque-runtime-range.gradle') : null
+def metadataTemplate = torqueCheckout ? new File(torqueCheckout, 'gradle/torque-runtime-jarjar.json') : null
+def torqueRange
+if (rangeScript?.isFile()) {
+    apply from: rangeScript
+    torqueRange = torqueRuntimeRange(torqueVersion)
+}
+def verifyTorqueRuntime = tasks.register('verifyTorqueRuntime') {
+    doLast {
+        if (!runtimeJar?.isFile() || !metadataTemplate?.isFile() || !torqueRange) {
+            throw new GradleException("Build ${runtimeName} in TorqueAPI and pass -PtorqueRoot=<TorqueAPI checkout>")
+        }
+        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(runtimeJar.bytes)
+        boValidateTrustedDependencyChecksum(runtimeName, digest.encodeHex().toString())
+        new java.util.jar.JarFile(runtimeJar).withCloseable { jar ->
+            if (jar.manifest.mainAttributes.getValue('TorqueAPI-Runtime-Range') != torqueRange) {
+                throw new GradleException("TorqueAPI runtime and JarJar range disagree for ${runtimeName}")
+            }
         }
     }
 }
-
-ext.bo_torque_embed_notation = "com.pinkcats.torque:TorqueAPI-${minecraft_version}-neoforge:${torque_api_version}"
-apply from: rootProject.file('gradle/torque-embed-modern.gradle')
+def runtimeFiles = files(runtimeJar).builtBy(verifyTorqueRuntime)
+if (torqueRange) {
+    tasks.named('jar', Jar).configure {
+        inputs.property('torqueVersion', torqueVersion)
+        inputs.property('torqueRange', torqueRange)
+        from(runtimeFiles) { into 'META-INF/jarjar' }
+        from(metadataTemplate) {
+            into 'META-INF/jarjar'
+            rename { 'metadata.json' }
+            expand(torqueVersion: torqueVersion, torqueRange: torqueRange)
+        }
+    }
+}
 ext.bo_zstd_jni_version = '1.5.7-7'
 
 configurations {
@@ -328,10 +358,7 @@ tasks.register('prepareEmbeddedRuntimeLibs', Copy) {
 sourceSets.main.resources.srcDir embeddedRuntimeLibsOutputDir
 
 dependencies {
-    compileOnly("com.pinkcats.torque:TorqueAPI-layer-api:${torque_api_version}")
-    implementation("com.pinkcats.torque:TorqueAPI-${minecraft_version}-neoforge:${torque_api_version}") {
-        transitive = false
-    }
+    implementation runtimeFiles
     compileOnly "com.github.luben:zstd-jni:${bo_zstd_jni_version}"
     testRuntimeOnly "com.github.luben:zstd-jni:${bo_zstd_jni_version}"
     embeddedRuntimeLibs "com.github.luben:zstd-jni:${bo_zstd_jni_version}"
@@ -348,7 +375,6 @@ tasks.named('processResources', ProcessResources).configure {
                              neo_version            : neo_version,
                              neo_version_range      : neo_version_range,
                              loader_version_range   : loader_version_range,
-                             torque_api_version     : torque_api_version,
                              mod_id                 : mod_id,
                              mod_name               : mod_name,
                              mod_license            : mod_license,
@@ -377,7 +403,7 @@ tasks.named('jar', Jar).configure {
 
 tasks.register('verifyNeoForgePublishJarContents') {
     group = 'verification'
-    description = 'Verify every refmap declared by a packaged NeoForge mixin config exists in the release jar.'
+    description = 'Verify NeoForge mixin refmaps and the embedded TorqueAPI runtime in the packaged jar.'
     dependsOn tasks.named('jar')
 
     doLast {
@@ -385,6 +411,24 @@ tasks.register('verifyNeoForgePublishJarContents') {
         def zipFile = new java.util.zip.ZipFile(artifactFile)
         try {
             Set<String> entries = zipFile.entries().collect { entry -> entry.name } as Set
+            def metadata = zipFile.getEntry('META-INF/jarjar/metadata.json')
+            def nested = metadata ? new JsonSlurper().parse(zipFile.getInputStream(metadata)).jars : []
+            def torque = nested.findAll { it.identifier.group == 'com.pinkcats.torque' }
+            def runtimePath = "META-INF/jarjar/${runtimeName}".toString()
+            def libraries = entries.findAll { it.startsWith('META-INF/jarjar/TorqueAPI-') }
+            if (torque.size() != 1 || libraries != ([runtimePath] as Set)) {
+                throw new GradleException("Expected exactly one ${runtimeName} with range ${torqueRange}")
+            }
+            def dependency = torque.first()
+            if (dependency.identifier.artifact != "TorqueAPI-${minecraft_version}-neoforge-runtime"
+                    || dependency.version.artifactVersion != torqueVersion || dependency.version.range != torqueRange
+                    || dependency.path != runtimePath || dependency.isObfuscated != false) {
+                throw new GradleException("Invalid JarJar metadata for ${runtimeName}")
+            }
+            def manifest = zipFile.getInputStream(zipFile.getEntry('META-INF/neoforge.mods.toml')).getText('UTF-8')
+            if (manifest =~ /(?m)^\s*modId\s*=\s*["']torqueapi["']/) {
+                throw new GradleException('Embedded BO must not require a standalone torqueapi mod')
+            }
             Set<String> declaredRefmaps = []
             entries.findAll { it.endsWith('.mixins.json') }.each { mixinConfig ->
                 def entry = zipFile.getEntry(mixinConfig)
@@ -414,9 +458,15 @@ tasks.withType(JavaCompile).configureEach {
 
 apply from: rootProject.file('gradle/bo-publishing.gradle')
 
+tasks.named('verifyPublishArtifact').configure {
+    dependsOn tasks.named('verifyNeoForgePublishJarContents')
+}
+
 def buildRunAllSharedGradleArgs(Project projectRef) {
     List<String> args = ['--console=plain', '-PboExperientEnabled=true']
     [
+            'torqueRoot',
+            'torqueVersion',
             'boExperientServerCommand',
             'boExperientServerCommandDelayTicks',
             'boExperimentalChunkHotspotTransport',

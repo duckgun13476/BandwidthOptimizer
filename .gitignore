@@ -23,6 +23,7 @@ run
 logs
 /dump/
 /api.properties
+/local.properties
 /COMPAT/
 /tools/*
 !/tools/bo-vault-direct.py

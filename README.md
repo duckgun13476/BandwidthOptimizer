@@ -248,6 +248,18 @@ or recovery path. Compatibility reports should include the Minecraft version,
 loader, BO version, relevant client/server/proxy logs, and a BO Stats report link
 when available.
 
+## Building NeoForge 1.21.1 from source
+
+BO embeds the TorqueAPI runtime on this target. Players need no separate installation. An older TorqueAPI mod bundled by another host can still appear in the mod list.
+
+Run `:layer-neoforge-1.21.1:gameLibraryJar` in TorqueAPI’s Gradle 8 runner using the [pinned version](project/neoforge/1.21.1/gradle.properties). Then run this command from the BO root with the path to your TorqueAPI checkout.
+
+```powershell
+.\gradlew.bat :neoforge-1.21.1:build -PtorqueRoot=E:/path/to/TorqueAPI
+```
+
+You can also set `TORQUE_API_ROOT` or add `torqueRoot=E:/path/to/TorqueAPI` to the ignored `local.properties` file at the BO root. The build checks the [trusted SHA-256](gradle/bo-trusted-dependencies.properties). When a snapshot changes, review the new artifact and rebuild all hosts using that snapshot together.
+
 ## License
 
 This project is licensed under GNU LGPL 2.1 or any later version
