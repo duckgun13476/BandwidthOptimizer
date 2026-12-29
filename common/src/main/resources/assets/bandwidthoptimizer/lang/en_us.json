@@ -6,6 +6,8 @@
   "chat.bandwidthoptimizer.unencrypted": "[BO] BO chat encryption is off for this connection.",
   "disconnect.bandwidthoptimizer.chat_timeout": "BO chat encryption was not confirmed. Check with the admin. If encryption is unnecessary, set clientEnabled to false under [chat-encryption] in bandwidthoptimizer-common.toml and reconnect.",
   "disconnect.bandwidthoptimizer.chat_failed": "BO server authentication failed. Verify server-public.key with the server admin before reconnecting.",
+  "disconnect.bandwidthoptimizer.transport_client_failed": "BO could not initialize client transport. Connection closed.\nPlease report your BO version and the [Transport] error from the client latest.log. Remove personal information first.\nhttps://github.com/duckgun13476/BandwidthOptimizer/issues",
+  "disconnect.bandwidthoptimizer.transport_server_failed": "BO could not initialize server transport. Connection closed.\nPlease ask the server admin to report the BO version and the server’s [Transport] error after removing personal information.\nhttps://github.com/duckgun13476/BandwidthOptimizer/issues",
   "disconnect.bandwidthoptimizer.chat_encryption_required": "This server requires BO chat encryption. Install a compatible version, copy the trusted server-public.key into config/bandwidthoptimizer/, set clientEnabled to true and restart.",
   "command.bandwidthoptimizer.report.saved_file": "Server report file: %s",
   "command.bandwidthoptimizer.report.manual_upload": "To upload manually, open the BO statistics website and select the saved JSON file:",

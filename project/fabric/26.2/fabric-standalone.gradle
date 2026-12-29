@@ -98,6 +98,7 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     testRuntimeOnly "com.github.luben:zstd-jni:${zstdJniVersion}"
     embeddedRuntimeLibs "com.github.luben:zstd-jni:${zstdJniVersion}"
+    embeddedRuntimeLibs "com.github.luben:zstd-jni:${zstdJniVersion}@aar"
 }
 
 def fabricExcludedCommonJava = [

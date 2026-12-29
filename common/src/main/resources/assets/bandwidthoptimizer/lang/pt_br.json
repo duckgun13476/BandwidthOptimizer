@@ -6,6 +6,8 @@
   "chat.bandwidthoptimizer.unencrypted": "[BO] A criptografia de chat do BO está desativada nesta conexão.",
   "disconnect.bandwidthoptimizer.chat_timeout": "A criptografia de chat do BO não foi confirmada. Se o administrador confirmar que ela é opcional, defina clientEnabled = false na seção [chat-encryption] do arquivo bandwidthoptimizer-common.toml do cliente e reconecte-se.",
   "disconnect.bandwidthoptimizer.chat_failed": "O BO não conseguiu verificar a identidade do servidor. Confirme com o administrador se o arquivo server-public.key está correto antes de se reconectar.",
+  "disconnect.bandwidthoptimizer.transport_client_failed": "O BO não conseguiu iniciar o transporte do cliente. Conexão encerrada.\nInforme a versão do BO e o erro [Transport] do latest.log do cliente. Remova os dados pessoais antes de enviar.\nhttps://github.com/duckgun13476/BandwidthOptimizer/issues",
+  "disconnect.bandwidthoptimizer.transport_server_failed": "O BO não conseguiu iniciar o transporte do servidor. Conexão encerrada.\nPeça ao administrador que informe a versão do BO e o erro [Transport] do servidor após remover os dados pessoais.\nhttps://github.com/duckgun13476/BandwidthOptimizer/issues",
   "disconnect.bandwidthoptimizer.chat_encryption_required": "Este servidor exige a criptografia de chat do BO. Instale uma versão compatível do BO, copie o arquivo server-public.key de uma fonte confiável para config/bandwidthoptimizer/, defina clientEnabled = true e reinicie o jogo.",
   "command.bandwidthoptimizer.report.saved_file": "Arquivo do relatório no servidor: %s",
   "command.bandwidthoptimizer.report.manual_upload": "Para enviar manualmente, abra a página de estatísticas do BO e selecione o arquivo JSON salvo:",

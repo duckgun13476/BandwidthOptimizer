@@ -28,15 +28,18 @@ public final class BandwidthOptimizerHudOverlay {
             return;
         }
 
-        int x = 6;
-        int y = 6;
-
         RenderSystem.enableBlend();
-        guiGraphics.fill(x, y, x + hud.boxWidth(), y + hud.boxHeight(), 0xA0101018);
-        guiGraphics.fill(x, y, x + hud.boxWidth(), y + 1, 0xFF66D9EF);
-        for (int index = 0; index < hud.lines().size(); index++) {
-            String line = hud.lines().get(index);
-            guiGraphics.drawString(minecraft.font, line, x + 5, y + 4 + index * hud.lineHeight(), BandwidthOptimizerHudOverlayCore.hudLineColor(line), false);
+        guiGraphics.pose().pushPose();
+        try {
+            guiGraphics.pose().translate(0, 0, BandwidthOptimizerHudOverlayCore.PANEL_Z);
+            guiGraphics.fill(0, 0, hud.boxWidth(), hud.boxHeight(), BandwidthOptimizerHudOverlayCore.PANEL_BACKGROUND);
+            guiGraphics.fill(0, 0, hud.boxWidth(), 1, 0xFF66D9EF);
+            for (int index = 0; index < hud.lines().size(); index++) {
+                String line = hud.lines().get(index);
+                guiGraphics.drawString(minecraft.font, line, 5, 4 + index * hud.lineHeight(), BandwidthOptimizerHudOverlayCore.hudLineColor(line), false);
+            }
+        } finally {
+            guiGraphics.pose().popPose();
         }
     }
 

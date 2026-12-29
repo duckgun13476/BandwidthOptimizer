@@ -1,7 +1,6 @@
 package com.PinkCats.bandwidthoptimizer.channel.algorithm.zstd;
 
 import com.PinkCats.bandwidthoptimizer.util.BandwidthOptimizerOutputPaths;
-import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
 
 import java.io.IOException;
 import java.lang.reflect.Constructor;
@@ -42,6 +41,19 @@ final class ZstdRuntimeBridge {
     }
 
     private static Bindings loadBindings() {
+        Path androidDirectory = AndroidZstd.driverDirectory();
+        if (androidDirectory != null) {
+            try {
+                Path jar = writeEmbeddedJar(androidDirectory, false);
+                ClassLoader loader = AndroidZstd.loader(jar, System.getProperty("os.arch"));
+                Class.forName("com.github.luben.zstd.util.Native", true, loader)
+                        .getMethod("load", java.io.File.class).invoke(null, androidDirectory.toFile());
+                return bind(loader);
+            } catch (IOException | ReflectiveOperationException failure) {
+                throw new IllegalStateException("Android zstd-jni is unavailable", failure);
+            }
+        }
+
         Throwable embeddedFailure = null;
         try {
             // Keep BO's Java bindings and native driver in the same isolated loader.
@@ -158,31 +170,15 @@ final class ZstdRuntimeBridge {
     }
 
     private static ClassLoader createEmbeddedClassLoader(Path driverDirectory, boolean backupDriver) throws IOException {
-        ClassLoader sourceClassLoader = ZstdRuntimeBridge.class.getClassLoader();
-        Path embeddedJarPath = writeEmbeddedJar(sourceClassLoader, driverDirectory, backupDriver);
+        Path embeddedJarPath = writeEmbeddedJar(driverDirectory, backupDriver);
         URL embeddedJarUrl = embeddedJarPath.toUri().toURL();
         return new URLClassLoader(new URL[]{embeddedJarUrl}, ClassLoader.getPlatformClassLoader());
     }
 
     // Reuse only a complete private runtime; a partial extraction must recover on the next launch.
-    private static Path writeEmbeddedJar(ClassLoader sourceClassLoader, Path driverDirectory, boolean forceUniqueFile) throws IOException {
-        Path embeddedJarPath = embeddedJarPath(driverDirectory, forceUniqueFile);
-        URL resourceUrl = sourceClassLoader.getResource(EMBEDDED_ZSTD_RESOURCE);
-        var codeSource = ZstdRuntimeBridge.class.getProtectionDomain().getCodeSource();
-        String sourceLocation = resourceUrl == null
-                ? (codeSource == null ? ZstdRuntimeBridge.class.getName() : codeSource.getLocation())
-                        + "!/" + EMBEDDED_ZSTD_RESOURCE
-                : resourceUrl.toExternalForm();
-        return EmbeddedZstdJarStore.install(
-                sourceClassLoader,
-                EMBEDDED_ZSTD_RESOURCE,
-                sourceLocation,
-                embeddedJarPath,
-                forceUniqueFile,
-                EMBEDDED_ZSTD_BYTES,
-                EMBEDDED_ZSTD_SHA256,
-                warning -> Bandwidthoptimizer.LOGGER.warn("[Transport] {}", warning)
-        );
+    private static Path writeEmbeddedJar(Path driverDirectory, boolean forceUniqueFile) throws IOException {
+        return EmbeddedZstdJarStore.install(EMBEDDED_ZSTD_RESOURCE, embeddedJarPath(driverDirectory, forceUniqueFile),
+                forceUniqueFile, EMBEDDED_ZSTD_BYTES, EMBEDDED_ZSTD_SHA256);
     }
 
     private static Path embeddedJarPath(Path driverDirectory, boolean forceUniqueFile) {

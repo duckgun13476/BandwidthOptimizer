@@ -64,7 +64,9 @@ tasks.register('verifyReleaseSupplyChain') {
         checksumsFile.withInputStream { checksums.load(it) }
         Collection<Map.Entry<Object, Object>> malformedChecksums = checksums.entrySet().findAll { Map.Entry<Object, Object> entry ->
             List<String> hashes = entry.value.toString().split(',').collect { it.trim() }.findAll { !it.isEmpty() }
-            !entry.key.toString().endsWith('.jar') || hashes.isEmpty() || hashes.any { !(it ==~ /[0-9a-fA-F]{64}/) }
+            String name = entry.key.toString()
+            boolean archive = name.endsWith('.jar') || (name.startsWith('zstd-jni-') && name.endsWith('.aar'))
+            !archive || hashes.isEmpty() || hashes.any { !(it ==~ /[0-9a-fA-F]{64}/) }
         }
         if (checksums.isEmpty() || !malformedChecksums.isEmpty()) {
             throw new GradleException("Trusted dependency checksum registry is empty or malformed: ${checksumsFile.absolutePath}")

@@ -6,8 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -27,12 +27,8 @@ public final class BandwidthOptimizerHudOverlay {
         BandwidthOptimizerHudOverlayCore.onLoggingOut("forge_client_logging_out");
     }
 
-    @SubscribeEvent
-    public static void render(RenderGuiOverlayEvent.Post event) {
-        if (!VanillaGuiOverlay.HOTBAR.id().equals(event.getOverlay().id())) {
-            return;
-        }
-
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void render(RenderGuiEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         if (!BandwidthOptimizerHudOverlayCore.shouldRender(minecraft)) {
             String idleIndicator = BandwidthOptimizerHudOverlayCore.idleIndicator(minecraft);
@@ -47,16 +43,19 @@ public final class BandwidthOptimizerHudOverlay {
             return;
         }
 
-        int x = 6;
-        int y = 6;
-
         RenderSystem.enableBlend();
         GuiGraphics guiGraphics = event.getGuiGraphics();
-        guiGraphics.fill(x, y, x + hud.boxWidth(), y + hud.boxHeight(), 0xA0101018);
-        guiGraphics.fill(x, y, x + hud.boxWidth(), y + 1, 0xFF66D9EF);
-        for (int index = 0; index < hud.lines().size(); index++) {
-            String line = hud.lines().get(index);
-            guiGraphics.drawString(minecraft.font, line, x + 5, y + 4 + index * hud.lineHeight(), BandwidthOptimizerHudOverlayCore.hudLineColor(line), false);
+        guiGraphics.pose().pushPose();
+        try {
+            guiGraphics.pose().translate(0, 0, BandwidthOptimizerHudOverlayCore.PANEL_Z);
+            guiGraphics.fill(0, 0, hud.boxWidth(), hud.boxHeight(), BandwidthOptimizerHudOverlayCore.PANEL_BACKGROUND);
+            guiGraphics.fill(0, 0, hud.boxWidth(), 1, 0xFF66D9EF);
+            for (int index = 0; index < hud.lines().size(); index++) {
+                String line = hud.lines().get(index);
+                guiGraphics.drawString(minecraft.font, line, 5, 4 + index * hud.lineHeight(), BandwidthOptimizerHudOverlayCore.hudLineColor(line), false);
+            }
+        } finally {
+            guiGraphics.pose().popPose();
         }
     }
 

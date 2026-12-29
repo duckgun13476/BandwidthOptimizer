@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiComponent;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -26,7 +27,7 @@ public final class BandwidthOptimizerHudOverlay {
         BandwidthOptimizerHudOverlayCore.onLoggingOut("forge_1182_client_logging_out");
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void render(RenderGameOverlayEvent.Post event) {
         if (event.getType() != RenderGameOverlayEvent.ElementType.ALL) {
             return;
@@ -42,16 +43,20 @@ public final class BandwidthOptimizerHudOverlay {
             return;
         }
 
-        int x = 6;
-        int y = 6;
         PoseStack poseStack = event.getMatrixStack();
 
         RenderSystem.enableBlend();
-        GuiComponent.fill(poseStack, x, y, x + hud.boxWidth(), y + hud.boxHeight(), 0xA0101018);
-        GuiComponent.fill(poseStack, x, y, x + hud.boxWidth(), y + 1, 0xFF66D9EF);
-        for (int index = 0; index < hud.lines().size(); index++) {
-            String line = hud.lines().get(index);
-            minecraft.font.draw(poseStack, line, x + 5, y + 4 + index * hud.lineHeight(), BandwidthOptimizerHudOverlayCore.hudLineColor(line));
+        poseStack.pushPose();
+        try {
+            poseStack.translate(0, 0, BandwidthOptimizerHudOverlayCore.PANEL_Z);
+            GuiComponent.fill(poseStack, 0, 0, hud.boxWidth(), hud.boxHeight(), BandwidthOptimizerHudOverlayCore.PANEL_BACKGROUND);
+            GuiComponent.fill(poseStack, 0, 0, hud.boxWidth(), 1, 0xFF66D9EF);
+            for (int index = 0; index < hud.lines().size(); index++) {
+                String line = hud.lines().get(index);
+                minecraft.font.draw(poseStack, line, 5, 4 + index * hud.lineHeight(), BandwidthOptimizerHudOverlayCore.hudLineColor(line));
+            }
+        } finally {
+            poseStack.popPose();
         }
     }
 

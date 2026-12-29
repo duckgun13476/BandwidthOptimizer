@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
@@ -66,6 +67,7 @@ public final class EmbeddedZstdJarStoreRegressionMain {
             require(!Files.exists(backup), "failed backup extraction left a partial jar");
             install(goodSource, backup, true, complete, expectedHash, warnings);
             require(EmbeddedZstdJarStore.isUsable(backup), "unique backup extraction failed");
+            verifyAndroidDriver(directory);
             if (args.length > 0) {
                 verifyReportedArchive(Path.of(args[0]), directory);
             }
@@ -79,6 +81,31 @@ public final class EmbeddedZstdJarStoreRegressionMain {
 
     private static Path backupPath(Path directory) {
         return directory.resolve("backup.jar");
+    }
+
+    private static void verifyAndroidDriver(Path directory) throws IOException {
+        require(AndroidZstd.privateDirectory("/storage/emulated/0/Android/data/com.tungsten.fcl.server") == null,
+                "shared storage selected for Android JNI");
+        for (String root : List.of("/data/data/com.tungsten.fcl.server", "/data/user/10/com.tungsten.fcl.server")) {
+            require(Path.of(root, "cache", "bandwidthoptimizer-native", "drive").equals(
+                    AndroidZstd.privateDirectory(root + "/app_runtime/java/jre17/lib")), "incorrect app cache");
+        }
+        Path jar = directory.resolve("zstd-jni-1.5.7-7.jar");
+        try (InputStream input = EmbeddedZstdJarStoreRegressionMain.class.getResourceAsStream(
+                "/META-INF/bandwidthoptimizer/libs/" + jar.getFileName())) {
+            Files.copy(input, jar);
+            var abis = Map.of("aarch64", "arm64-v8a", "armv7l", "armeabi-v7a", "amd64", "x86_64", "x86", "x86");
+            for (String arch : abis.keySet()) {
+                try (URLClassLoader loader = AndroidZstd.loader(jar, arch)) {
+                    URL resource = loader.getResource("linux/" + arch + "/libzstd-jni-1.5.7-7.so");
+                    require(resource != null && resource.toString().contains(".aar!/jni/" + abis.get(arch) + "/"),
+                            "Android JNI resolved to a desktop library for " + arch);
+                }
+            }
+        } finally {
+            Files.deleteIfExists(jar);
+            Files.deleteIfExists(directory.resolve("zstd-jni-1.5.7-7.aar"));
+        }
     }
 
     private static void verifyReportedArchive(Path archive, Path directory) throws IOException {

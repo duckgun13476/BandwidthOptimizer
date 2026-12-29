@@ -1,8 +1,8 @@
 {
   "pack": {
     "description": "bandwidthoptimizer resources",
-    "pack_format": 88,
-    "min_format": [88, 0],
-    "max_format": [88, 0]
+    "pack_format": 97,
+    "min_format": [97, 1],
+    "max_format": [121, 0]
   }
 }

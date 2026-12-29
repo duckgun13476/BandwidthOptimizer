@@ -1,5 +1,7 @@
 package com.PinkCats.bandwidthoptimizer.channel.algorithm.zstd;
 
+import com.PinkCats.bandwidthoptimizer.Bandwidthoptimizer;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.FileAlreadyExistsException;
@@ -23,6 +25,17 @@ final class EmbeddedZstdJarStore {
     private static final String DIRECTIVE_CLASS = "com/github/luben/zstd/EndDirective.class";
 
     private EmbeddedZstdJarStore() {
+    }
+
+    static Path install(String resource, Path target, boolean unique, long bytes, String sha256) throws IOException {
+        ClassLoader loader = EmbeddedZstdJarStore.class.getClassLoader();
+        var resourceUrl = loader.getResource(resource);
+        var codeSource = EmbeddedZstdJarStore.class.getProtectionDomain().getCodeSource();
+        String sourceLocation = resourceUrl == null
+                ? (codeSource == null ? EmbeddedZstdJarStore.class.getName() : codeSource.getLocation()) + "!/" + resource
+                : resourceUrl.toExternalForm();
+        return install(loader, resource, sourceLocation, target, unique, bytes, sha256,
+                warning -> Bandwidthoptimizer.LOGGER.warn("[Transport] {}", warning));
     }
 
     static Path install(

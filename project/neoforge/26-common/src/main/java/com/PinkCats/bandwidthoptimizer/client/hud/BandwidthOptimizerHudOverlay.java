@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -27,7 +28,7 @@ public final class BandwidthOptimizerHudOverlay {
         BandwidthOptimizerHudOverlayCore.onLoggingOut("neoforge_client_logging_out");
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void render(RenderGuiEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         if (!BandwidthOptimizerHudOverlayCore.shouldRender(minecraft)) {
@@ -43,17 +44,15 @@ public final class BandwidthOptimizerHudOverlay {
             return;
         }
 
-        int x = 6;
-        int y = 6;
-
         GuiGraphicsExtractor guiGraphics = event.getGuiGraphics();
-        guiGraphics.fill(x, y, x + hud.boxWidth(), y + hud.boxHeight(), 0xA0101018);
-        guiGraphics.fill(x, y, x + hud.boxWidth(), y + 1, 0xFF66D9EF);
+        guiGraphics.nextStratum();
+        guiGraphics.fill(0, 0, hud.boxWidth(), hud.boxHeight(), BandwidthOptimizerHudOverlayCore.PANEL_BACKGROUND);
+        guiGraphics.fill(0, 0, hud.boxWidth(), 1, 0xFF66D9EF);
         for (int index = 0; index < hud.lines().size(); index++) {
             String line = hud.lines().get(index);
             guiGraphics.textRenderer().accept(
-                    x + 5,
-                    y + 4 + index * hud.lineHeight(),
+                    5,
+                    4 + index * hud.lineHeight(),
                     coloredText(line, BandwidthOptimizerHudOverlayCore.hudLineColor(line))
             );
         }

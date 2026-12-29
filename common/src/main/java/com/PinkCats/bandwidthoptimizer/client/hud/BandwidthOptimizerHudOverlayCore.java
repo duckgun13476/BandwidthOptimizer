@@ -17,6 +17,10 @@ import java.util.Locale;
 
 final class BandwidthOptimizerHudOverlayCore {
 
+    static final int PANEL_BACKGROUND = 0xFF101018;
+    // Earlier HUDs can leave text and item depth in the buffer even after their callbacks finish.
+    static final int PANEL_Z = 500;
+
     private static final long HUD_REFRESH_INTERVAL_MILLIS = 100L;
     private static final int HUD_DEFAULT_COLOR = 0xF2F2F2;
     private static final int HUD_MUTED_COLOR = 0xAAB2C0;

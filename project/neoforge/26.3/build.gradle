@@ -291,6 +291,7 @@ dependencies {
     testRuntimeOnly "com.github.luben:zstd-jni:${bo_zstd_jni_version}"
     runtimeOnly "com.github.luben:zstd-jni:${bo_zstd_jni_version}"
     embeddedRuntimeLibs "com.github.luben:zstd-jni:${bo_zstd_jni_version}"
+    embeddedRuntimeLibs "com.github.luben:zstd-jni:${bo_zstd_jni_version}@aar"
 }
 
 tasks.named('processResources', ProcessResources).configure {

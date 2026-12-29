@@ -169,6 +169,7 @@ dependencies {
     compileOnly "com.github.luben:zstd-jni:${zstdJniVersion}"
     testRuntimeOnly "com.github.luben:zstd-jni:${zstdJniVersion}"
     embeddedRuntimeLibs "com.github.luben:zstd-jni:${zstdJniVersion}"
+    embeddedRuntimeLibs "com.github.luben:zstd-jni:${zstdJniVersion}@aar"
 
     // Local Create test runtime.
     bo_mapped_create_runtime_mods.each { String jarPath ->

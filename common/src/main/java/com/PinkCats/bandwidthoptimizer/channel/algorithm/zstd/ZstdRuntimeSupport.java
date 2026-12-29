@@ -26,6 +26,8 @@ public final class ZstdRuntimeSupport {
             );
         }
 
+        // Android installs directly into the launcher's private cache on first use.
+        if (AndroidZstd.driverDirectory() != null) return;
         Path tempFolder = ZstdNativeTempFolderCompat.nativeTempFolder();
         try {
             Files.createDirectories(tempFolder);

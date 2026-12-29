@@ -1,3 +1,11 @@
+#### v5.11.37.190-release
+
+1. Fixed the BO HUD disappearing when RPG-HUD replaces the hotbar. Use `/bandwidthoptimizer hud` to show the panel above other HUD elements or hide it again.
+2. On Android launchers such as FCL, BO now loads the matching Zstd native library from the launcher's private cache when available.
+3. If BO's network transport fails to initialize, multiplayer login now stops with a message identifying the affected side and explaining how to report the problem.
+4. Corrected resource pack metadata on Fabric 26.3 and resource and data pack metadata on NeoForge 26.1.2, 26.2, and 26.3.
+5. On NeoForge 1.21.1, BO now bundles TorqueAPI without adding a separate mod list entry. Other mods can still provide an older TorqueAPI version.
+
 #### v5.11.36.185-release
 
 1. Fixed missing block updates after returning from background idle on Fabric 1.21.1, 26.1.2, 26.2, and 26.3. Players now see the latest blocks without reconnecting.

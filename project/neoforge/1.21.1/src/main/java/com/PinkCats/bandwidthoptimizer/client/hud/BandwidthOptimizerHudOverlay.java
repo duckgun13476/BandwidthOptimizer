@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -25,7 +26,7 @@ public final class BandwidthOptimizerHudOverlay {
         BandwidthOptimizerHudOverlayCore.onLoggingOut("neoforge_client_logging_out");
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void render(RenderGuiEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         if (!BandwidthOptimizerHudOverlayCore.shouldRender(minecraft)) {
@@ -41,16 +42,19 @@ public final class BandwidthOptimizerHudOverlay {
             return;
         }
 
-        int x = 6;
-        int y = 6;
-
         GuiGraphics guiGraphics = event.getGuiGraphics();
         RenderSystem.enableBlend();
-        guiGraphics.fill(x, y, x + hud.boxWidth(), y + hud.boxHeight(), 0xA0101018);
-        guiGraphics.fill(x, y, x + hud.boxWidth(), y + 1, 0xFF66D9EF);
-        for (int index = 0; index < hud.lines().size(); index++) {
-            String line = hud.lines().get(index);
-            guiGraphics.drawString(minecraft.font, line, x + 5, y + 4 + index * hud.lineHeight(), BandwidthOptimizerHudOverlayCore.hudLineColor(line), false);
+        guiGraphics.pose().pushPose();
+        try {
+            guiGraphics.pose().translate(0, 0, BandwidthOptimizerHudOverlayCore.PANEL_Z);
+            guiGraphics.fill(0, 0, hud.boxWidth(), hud.boxHeight(), BandwidthOptimizerHudOverlayCore.PANEL_BACKGROUND);
+            guiGraphics.fill(0, 0, hud.boxWidth(), 1, 0xFF66D9EF);
+            for (int index = 0; index < hud.lines().size(); index++) {
+                String line = hud.lines().get(index);
+                guiGraphics.drawString(minecraft.font, line, 5, 4 + index * hud.lineHeight(), BandwidthOptimizerHudOverlayCore.hudLineColor(line), false);
+            }
+        } finally {
+            guiGraphics.pose().popPose();
         }
     }
 

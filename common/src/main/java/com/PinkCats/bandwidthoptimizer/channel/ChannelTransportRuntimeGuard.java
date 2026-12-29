@@ -15,8 +15,8 @@ import static com.PinkCats.bandwidthoptimizer.channel.math.format.ratioText;
 
 public final class ChannelTransportRuntimeGuard {
 
-    private static volatile boolean initialized;
-    private static volatile boolean transportAvailable;
+    private enum State { UNINITIALIZED, DISABLED, AVAILABLE, FAILED }
+    private static volatile State state = State.UNINITIALIZED;
     private static volatile String unavailableReason = "not initialized";
 
 
@@ -24,14 +24,13 @@ public final class ChannelTransportRuntimeGuard {
 
     // Guard for Channel
     public static synchronized void initialize() {
-        if (initialized) {
+        if (state != State.UNINITIALIZED) {
             return;
         }
 
-        initialized = true;
         if (!isTransportEnabled()) {
-            transportAvailable = false;
             unavailableReason = "disabled by runtime property";
+            state = State.DISABLED;
             Bandwidthoptimizer.LOGGER.info("[Transport] Runtime disabled by property.");
             return;
         }
@@ -44,8 +43,6 @@ public final class ChannelTransportRuntimeGuard {
                     throw new IllegalStateException("Probe round trip mismatch");
                 }
 
-                transportAvailable = true;
-                unavailableReason = "";
                 Bandwidthoptimizer.LOGGER.info(
                         "[Transport] Runtime ready. algorithmId={}, mapEnabled={}, zstdEnabled={}, probeRawBytes={}, probeTransportBodyBytes={}, ratio={}",
                         probeSession.algorithmId(),
@@ -56,17 +53,17 @@ public final class ChannelTransportRuntimeGuard {
                         ratioText(encodedBytes.length, probeBytes.length)
                 );
             }
+            unavailableReason = "";
+            state = State.AVAILABLE;
         } catch (Throwable throwable) {
             EmbeddedZstdResourceCorruptionException corruption =
                     EmbeddedZstdResourceCorruptionException.findCause(throwable);
             if (corruption != null) {
-                initialized = false;
-                transportAvailable = false;
                 unavailableReason = corruption.getMessage();
                 throw corruption;
             }
-            transportAvailable = false;
             unavailableReason = TransportRuntimeFailureReason.describe(throwable);
+            state = State.FAILED;
             Bandwidthoptimizer.LOGGER.warn(
                     "[Transport] Runtime unavailable, transparent transport disabled. algorithmId={}, reason={}",
                     ChannelTransportLayerRuntimeConfig.algorithmId(),
@@ -78,23 +75,25 @@ public final class ChannelTransportRuntimeGuard {
 
 
     public static boolean isTransportAvailable() {
-        if (!initialized) {
+        if (state == State.UNINITIALIZED) {
             initialize();
         }
-        return transportAvailable;
+        return state == State.AVAILABLE;
+    }
+
+    public static boolean hasFailed() {
+        if (state == State.UNINITIALIZED) initialize();
+        return state == State.FAILED;
     }
 
 
     public static synchronized void disableTransport(String stageName, Throwable throwable) {
-        if (!initialized) {
-            initialized = true;
-        }
-        if (!transportAvailable) {
+        if (state != State.AVAILABLE) {
             return;
         }
 
-        transportAvailable = false;
         unavailableReason = throwable.getClass().getSimpleName() + ": " + throwable.getMessage();
+        state = State.FAILED;
         Bandwidthoptimizer.LOGGER.error(
                 "[Transport] Disabled after runtime failure. stage={}, reason={}",
                 stageName,
@@ -136,7 +135,7 @@ public final class ChannelTransportRuntimeGuard {
 
 
     public static String unavailableReason() {
-        if (!initialized) {
+        if (state == State.UNINITIALIZED) {
             initialize();
         }
         return unavailableReason;

@@ -19,6 +19,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.event.Event;
+import net.minecraft.resources.ResourceLocation;
 
 public class BandwidthOptimizerFabricClient implements ClientModInitializer {
     @Override
@@ -49,7 +51,9 @@ public class BandwidthOptimizerFabricClient implements ClientModInitializer {
             com.PinkCats.bandwidthoptimizer.experimental.runall.ExperientAutoConnectController.onClientTick(client);
             com.PinkCats.bandwidthoptimizer.experimental.runall.ExperientSingleplayerCarrierRegressionController.onClientTick(client);
         });
-        HudRenderCallback.EVENT.register((guiGraphics, tickDelta) ->
+        ResourceLocation hudPhase = ResourceLocation.fromNamespaceAndPath(Bandwidthoptimizer.MODID, "hud");
+        HudRenderCallback.EVENT.addPhaseOrdering(Event.DEFAULT_PHASE, hudPhase);
+        HudRenderCallback.EVENT.register(hudPhase, (guiGraphics, tickDelta) ->
                 BandwidthOptimizerHudOverlay.render(guiGraphics));
     }
 }
