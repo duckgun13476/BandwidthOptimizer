@@ -26,7 +26,7 @@ public final class ChunkTransportEnvelopeCodec {
     public static byte[] encodeEnvelope(Channel channel, ChunkTransportEnvelope envelope) {
         if (envelope == null) throw new IllegalArgumentException("envelope must not be null");
         byte[] compact = ChunkCompactReferenceCodec.tryEncode(channel, envelope);
-        return compact != null ? compact : encodeLegacy(envelope, ChunkCompactReferenceCodec.advertise(channel, ChunkCoreOverlayCapability.advertise(channel, envelope.frame())));
+        return compact != null ? compact : encodeLegacy(envelope, com.PinkCats.bandwidthoptimizer.chunk.cs3d.ChunkCs3dCapability.advertise(channel, ChunkCompactReferenceCodec.advertise(channel, ChunkCoreOverlayCapability.advertise(channel, envelope.frame()))));
     }
 
     private static byte[] encodeLegacy(ChunkTransportEnvelope envelope, ChunkHotspotFrame frame) {
@@ -55,7 +55,7 @@ public final class ChunkTransportEnvelopeCodec {
     /** Returns null only for a validated ACK addressed to a retired sender session. */
     public static ChunkTransportEnvelope decodeEnvelope(Channel channel, byte[] bytes) {
         if (ChunkCompactReferenceCodec.isCompact(bytes)) return ChunkCompactReferenceCodec.decode(channel, bytes);
-        return ChunkCoreOverlayCapability.accept(channel, ChunkCompactReferenceCodec.acceptCapability(channel, decodeEnvelope(bytes)));
+        return ChunkCoreOverlayCapability.accept(channel, ChunkCompactReferenceCodec.acceptCapability(channel, com.PinkCats.bandwidthoptimizer.chunk.cs3d.ChunkCs3dCapability.accept(channel, decodeEnvelope(bytes))));
     }
 
     public static ChunkTransportEnvelope decodeEnvelope(byte[] encodedEnvelopeBytes) {

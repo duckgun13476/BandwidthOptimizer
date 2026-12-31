@@ -266,8 +266,9 @@ public final class ChunkTransportDispatcher {
         HotpathCostProbe.end("chunk.rememberRecoverableFull", hotpathStartNanos);
         hotpathStartNanos = HotpathCostProbe.start();
         long envelopeStartNanos = ChunkLoadDelayProbe.isEnabled() ? System.nanoTime() : 0L;
+        ChunkTransportEnvelope outboundEnvelope = maybeEncodeCs3dFull(context, runtimeDecision);
         byte[] encodedEnvelopeBytes = ChunkTransportEnvelopeCodec.encodeEnvelope(context == null ? null : context.channel(),
-                new ChunkTransportEnvelope(runtimeDecision.frame(), runtimeDecision.copyTransportPayloadBytes())
+                outboundEnvelope
         );
         HotpathCostProbe.end("chunk.encodeEnvelope", hotpathStartNanos);
         ChunkLoadDelayProbe.logStage(
@@ -379,12 +380,30 @@ public final class ChunkTransportDispatcher {
             }
         }
         if (envelope.frame().operation() == ChunkHotspotFrameOp.PUBLISH_FULL) {
+            ChunkHotspotFrame fullFrame = envelope.frame();
             byte[] restoredPacketBytes = envelope.copyOriginalPacketBytes();
+            if (com.PinkCats.bandwidthoptimizer.chunk.cs3d.ChunkCs3dCapability.isCs3dPayloadFrame(fullFrame)) {
+                fullFrame = com.PinkCats.bandwidthoptimizer.chunk.cs3d.ChunkCs3dCapability.stripCs3dPayloadMarker(fullFrame);
+                try {
+                    restoredPacketBytes = com.PinkCats.bandwidthoptimizer.chunk.cs3d.ChunkCs3dFullPacketCodec.decodeFullPacket(restoredPacketBytes);
+                    ChunkSnapshotFingerprint verified = ChunkSnapshotFingerprintService.fingerprintOutboundPacket(restoredPacketBytes);
+                    if (restoredPacketBytes.length != fullFrame.originalEncodedBytes()
+                            || verified == null
+                            || !verified.hashHex().equals(fullFrame.payloadHash())) {
+                        throw new IllegalArgumentException("CS3D restored packet length or SHA-256 mismatch");
+                    }
+                    com.PinkCats.bandwidthoptimizer.chunk.cs3d.ChunkCs3dCapability.recordDecoded();
+                } catch (RuntimeException cs3dFailure) {
+                    com.PinkCats.bandwidthoptimizer.chunk.cs3d.ChunkCs3dCapability.recordDecodeFailure();
+                    ChunkTransportControlFrameSender.sendNack(context, fullFrame, "cs3d_decode_failed");
+                    return ChunkInboundDecodeResult.consumeControlFrame();
+                }
+            }
             long observeStartNanos = ChunkLoadDelayProbe.isEnabled() ? System.nanoTime() : 0L;
-            observeInboundSnapshot(context, envelope.frame(), restoredPacketBytes);
+            observeInboundSnapshot(context, fullFrame, restoredPacketBytes);
             ChunkLoadDelayProbe.logStage(
                     context,
-                    envelope.frame(),
+                    fullFrame,
                     "client",
                     "inbound_full_observe_snapshot",
                     ChunkLoadDelayProbe.elapsedMillisSince(observeStartNanos),
@@ -393,26 +412,26 @@ public final class ChunkTransportDispatcher {
             );
             // Restored packets skip decoded observation, so persist full chunks from the transport frame.
             ChunkPersistentClientCache.storeInboundFullChunkAsync(
-                    envelope.frame().protocolName(),
-                    envelope.frame().epoch(),
-                    envelope.frame().packetClassName(),
-                    envelope.frame().hotspotKind(),
-                    envelope.frame().laneKind(),
-                    envelope.frame().coordinate(),
+                    fullFrame.protocolName(),
+                    fullFrame.epoch(),
+                    fullFrame.packetClassName(),
+                    fullFrame.hotspotKind(),
+                    fullFrame.laneKind(),
+                    fullFrame.coordinate(),
                     restoredPacketBytes,
                     "persistent_cache_from_restored_transport_full"
             );
             long runtimeStoreStartNanos = ChunkLoadDelayProbe.isEnabled() ? System.nanoTime() : 0L;
             ChunkRuntimeReferenceStore.storePacketBytes(
                     readChannelId(context),
-                    envelope.frame().payloadHash(),
+                    fullFrame.payloadHash(),
                     restoredPacketBytes
             );
-            ChunkRuntimeReferenceStore.storeFullSnapshot(readChannelId(context), envelope.frame());
-            ChunkTransportControlFrameSender.sendAck(context, envelope.frame(), "runtime_full_received");
+            ChunkRuntimeReferenceStore.storeFullSnapshot(readChannelId(context), fullFrame);
+            ChunkTransportControlFrameSender.sendAck(context, fullFrame, "runtime_full_received");
             ChunkLoadDelayProbe.logStage(
                     context,
-                    envelope.frame(),
+                    fullFrame,
                     "client",
                     "inbound_full_runtime_store_ack",
                     ChunkLoadDelayProbe.elapsedMillisSince(runtimeStoreStartNanos),
@@ -421,7 +440,7 @@ public final class ChunkTransportDispatcher {
             );
             ChunkLoadDelayProbe.logClientRestored(
                     context,
-                    envelope.frame(),
+                    fullFrame,
                     restoredPacketBytes.length,
                     "publish_full"
             );
@@ -1701,6 +1720,31 @@ public final class ChunkTransportDispatcher {
                 d.chunkText(), d.encodedBytes(), d.bypassBytes(), d.fullTransportBytes(), d.refTransportBytes(),
                 d.patchTransportBytes(), d.fullTransportBytes());
         return new RuntimeChunkTransportDecision(ChunkHotspotFrameOp.PUBLISH_FULL, admitted, originalPacketBytes, full);
+    }
+
+    private static ChunkTransportEnvelope maybeEncodeCs3dFull(
+            ChannelHandlerContext context,
+            RuntimeChunkTransportDecision runtimeDecision
+    ) {
+        ChunkHotspotFrame frame = runtimeDecision.frame();
+        byte[] payload = runtimeDecision.copyTransportPayloadBytes();
+        if (context == null
+                || context.channel() == null
+                || runtimeDecision.operation() != ChunkHotspotFrameOp.PUBLISH_FULL
+                || frame.hotspotKind() != ChunkHotspotKind.FULL_CHUNK
+                || !com.PinkCats.bandwidthoptimizer.chunk.cs3d.ChunkCs3dCapability.supported(context.channel())) {
+            return new ChunkTransportEnvelope(frame, payload);
+        }
+        byte[] encoded = com.PinkCats.bandwidthoptimizer.chunk.cs3d.ChunkCs3dFullPacketCodec.tryEncodeFullPacket(payload);
+        if (encoded == null) {
+            com.PinkCats.bandwidthoptimizer.chunk.cs3d.ChunkCs3dCapability.recordFallback();
+            return new ChunkTransportEnvelope(frame, payload);
+        }
+        com.PinkCats.bandwidthoptimizer.chunk.cs3d.ChunkCs3dCapability.recordEncoded(payload.length, encoded.length);
+        return new ChunkTransportEnvelope(
+                com.PinkCats.bandwidthoptimizer.chunk.cs3d.ChunkCs3dCapability.markCs3dPayloadFrame(frame),
+                encoded
+        );
     }
 
     static ChunkHotspotFrame reserveRecoverableFrame(io.netty.channel.Channel channel, ChunkHotspotFrame frame, byte[] bytes) {
